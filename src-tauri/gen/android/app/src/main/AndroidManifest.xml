@@ -39,8 +39,8 @@
         </provider>
 
         <service
-          android:name=".plugins.player.PlayerService"
-          android:exported="true"
+          android:name=".player.PlayerService"
+          android:exported="false"
           android:foregroundServiceType="mediaPlayback">
           <intent-filter>
             <action android:name="androidx.media3.session.MediaSessionService" />

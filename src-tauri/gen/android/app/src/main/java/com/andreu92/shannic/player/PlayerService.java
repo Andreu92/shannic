@@ -1,4 +1,4 @@
-package com.andreu92.shannic.plugins.player;
+package com.andreu92.shannic.player;
 
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
@@ -32,11 +32,11 @@ import androidx.media3.session.MediaSessionService;
 import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionCommands;
 
-import com.andreu92.shannic.plugins.Constants;
-import com.andreu92.shannic.plugins.youtube.YoutubeConstants;
+import com.andreu92.shannic.Constants;
+import com.andreu92.shannic.youtube.YoutubeConstants;
 
 import com.andreu92.shannic.R;
-import com.andreu92.shannic.plugins.youtube.YoutubeService;
+import com.andreu92.shannic.youtube.YoutubeService;
 import com.andreu92.shannic.models.AudioItem;
 
 @UnstableApi

@@ -1,4 +1,4 @@
-package com.andreu92.shannic.plugins.player;
+package com.andreu92.shannic.player;
 
 import android.content.Context;
 

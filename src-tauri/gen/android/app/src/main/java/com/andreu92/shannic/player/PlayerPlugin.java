@@ -1,4 +1,4 @@
-package com.andreu92.shannic.plugins.player;
+package com.andreu92.shannic.player;
 
 import android.content.ComponentName;
 import android.content.Intent;
@@ -22,20 +22,13 @@ import androidx.media3.session.SessionCommand;
 import androidx.media3.session.SessionResult;
 import androidx.media3.session.SessionToken;
 
-import com.andreu92.shannic.plugins.Constants;
-import com.andreu92.shannic.plugins.youtube.YoutubeConstants;
+import com.andreu92.shannic.Constants;
+import com.andreu92.shannic.youtube.YoutubeConstants;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.core.JsonProcessingException;
-
-import com.getcapacitor.JSArray;
-import com.getcapacitor.JSObject;
-import com.getcapacitor.Plugin;
-import com.getcapacitor.PluginCall;
-import com.getcapacitor.PluginMethod;
-import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.EOFException;
 import java.io.File;
@@ -52,11 +45,10 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.andreu92.shannic.models.AudioItem;
-import com.andreu92.shannic.plugins.youtube.YoutubeService;
+import com.andreu92.shannic.youtube.YoutubeService;
 
 import org.json.JSONException;
 
-@CapacitorPlugin(name = "PlayerPlugin")
 public class PlayerPlugin extends Plugin {
     private YoutubeService youtubeService;
     private MediaController mediaController;

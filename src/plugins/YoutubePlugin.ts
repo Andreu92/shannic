@@ -27,18 +27,18 @@ interface YoutubePlugin {
 
 export const youtube_plugin: YoutubePlugin = {
   get(options) {
-    return invoke<YoutubeAudioItem>(`get`, { payload: options });
+    return invoke<YoutubeAudioItem>(`plugin:youtube|get`, { payload: options });
   },
 
   getByQuery(options) {
-    return invoke<YoutubeAudioItem>(`get_by_query`, { payload: options });
+    return invoke<YoutubeAudioItem>(`plugin:youtube|get_by_query`, { payload: options });
   },
 
   search(options) {
-    return invoke<YoutubeSearch>(`search`, { payload: options });
+    return invoke<YoutubeSearch>(`plugin:youtube|search`, { payload: options });
   },
 
   fetchNextPage() {
-    return invoke<YoutubeSearch>(`fetch_next_page`, { payload: {} });
+    return invoke<YoutubeSearch>(`plugin:youtube|fetch_next_page`, { payload: {} });
   },
 };

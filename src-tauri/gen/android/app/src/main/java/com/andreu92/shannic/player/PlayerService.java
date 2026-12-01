@@ -208,19 +208,19 @@ public class PlayerService extends MediaSessionService {
         try {
             AudioItem item = youtubeService.get(id);
 
-            if (item == null || item.src() == null || item.src().isBlank()) return null;
+            if (item == null || item.src == null || item.src.isBlank()) return null;
 
             Bundle extras = new Bundle();
-            extras.putString("id", item.id());
-            extras.putString("src", item.src());
-            extras.putLong("expires_at", item.expiresAt());
+            extras.putString("id", item.id);
+            extras.putString("src", item.src);
+            extras.putLong("expires_at", item.expiresAt);
 
             mediaSession.broadcastCustomCommand(
                     new SessionCommand(PlayerActions.ACTION_SRC_REFRESH, Bundle.EMPTY),
                     extras
             );
 
-            return item.src();
+            return item.src;
         } catch (Exception e) {
             Log.e("PlayerService", "Error refreshing SRC: " + e.getMessage());
             return null;

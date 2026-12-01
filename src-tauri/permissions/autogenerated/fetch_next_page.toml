@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-fetch-next-page"
+description = "Enables the fetch_next_page command without any pre-configured scope."
+commands.allow = ["fetch_next_page"]
+
+[[permission]]
+identifier = "deny-fetch-next-page"
+description = "Denies the fetch_next_page command without any pre-configured scope."
+commands.deny = ["fetch_next_page"]

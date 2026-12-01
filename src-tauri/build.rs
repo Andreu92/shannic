@@ -1,3 +1,36 @@
 fn main() {
-    tauri_build::build()
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .plugin(
+                "player",
+                tauri_build::InlinedPlugin::new().commands(&[
+                    "play",
+                    "seek_to",
+                    "resume",
+                    "pause",
+                    "stop",
+                    "skip_next",
+                    "skip_previous",
+                    "set_repeat",
+                    "get_current_position",
+                    "is_in_queue",
+                    "has_next",
+                    "clear_cache",
+                    "register_listener",
+                    "remove_listener",
+                ])
+                .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
+            )
+            .plugin(
+                "youtube",
+                tauri_build::InlinedPlugin::new().commands(&[
+                    "search",
+                    "fetch_next_page",
+                    "get",
+                    "get_by_query",
+                ])
+                .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
+            ),
+    )
+    .expect("failed to run tauri-build");
 }

@@ -1,6 +1,7 @@
 import com.android.build.api.dsl.ApplicationExtension
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.FileInputStream
 
 plugins {
     id("com.android.application")
@@ -34,6 +35,20 @@ configure<ApplicationExtension> {
       targetCompatibility = JavaVersion.VERSION_21
       isCoreLibraryDesugaringEnabled = true
     }
+    signingConfigs {
+      create("release") {
+        val keystorePropertiesFile = rootProject.file("keystore.properties")
+        val keystoreProperties = Properties()
+        if (keystorePropertiesFile.exists()) {
+          keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+        }
+  
+        keyAlias = keystoreProperties["keyAlias"] as String
+        keyPassword = keystoreProperties["password"] as String
+        storeFile = file(keystoreProperties["storeFile"] as String)
+        storePassword = keystoreProperties["password"] as String
+      }
+    }
     buildTypes {
         getByName("debug") {
             applicationIdSuffix = ".debug"
@@ -47,6 +62,7 @@ configure<ApplicationExtension> {
             }
         }
         getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
             optimization {
                enable = true
             }
@@ -91,7 +107,7 @@ dependencies {
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
     implementation("com.fasterxml.jackson.core:jackson-annotations:2.23")
-    val media3Version = "1.11.1"
+    val media3Version = "1.12.0-rc01"
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-session:$media3Version")
     implementation("androidx.media3:media3-datasource-okhttp:$media3Version")

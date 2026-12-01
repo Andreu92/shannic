@@ -1,6 +1,6 @@
 import { toastController } from "@ionic/vue";
 import { alertOutline } from "ionicons/icons";
-import { BROWSER_USER_AGENT, FAKE_SRC, YT_BASE_URL } from "@/constants";
+import { BROWSER_USER_AGENT, FAKE_SRC } from "@/constants";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import iconLight from "@/assets/img/icon-light.png";
 
@@ -40,7 +40,6 @@ export const fetchImage = async (url: string) => {
   try {
     const response = await tauriFetch(url, {
       headers: {
-        Origin: YT_BASE_URL,
         "User-Agent": BROWSER_USER_AGENT,
       },
     });

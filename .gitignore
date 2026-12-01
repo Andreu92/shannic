@@ -39,3 +39,4 @@ shannic-key.jks
 .env
 .kilo/
 bun.lock
+tasks

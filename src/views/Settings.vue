@@ -42,7 +42,7 @@ import { useI18n } from "vue-i18n";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import { useLayout } from "@/composables/useLayout";
 import type { LanguageMessages } from "@/types";
-import { player_plugin } from "@/platform/player";
+import { player_plugin } from "@/plugins/PlayerPlugin";
 import { showToast } from "@/utils";
 import { useDatabase } from "@/database";
 

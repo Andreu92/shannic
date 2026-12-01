@@ -1,10 +1,12 @@
 package com.andreu92.shannic.player;
 
+import android.app.Activity;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
+import android.webkit.WebView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -23,11 +25,11 @@ import androidx.media3.session.SessionResult;
 import androidx.media3.session.SessionToken;
 
 import com.andreu92.shannic.Constants;
+import com.andreu92.shannic.models.PlayerItem;
 import com.andreu92.shannic.youtube.YoutubeConstants;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import java.io.EOFException;
@@ -49,7 +51,15 @@ import com.andreu92.shannic.youtube.YoutubeService;
 
 import org.json.JSONException;
 
+import app.tauri.annotation.Command;
+import app.tauri.annotation.TauriPlugin;
+import app.tauri.plugin.Invoke;
+import app.tauri.plugin.JSObject;
+import app.tauri.plugin.Plugin;
+
+@TauriPlugin
 public class PlayerPlugin extends Plugin {
+    private final Activity activity;
     private YoutubeService youtubeService;
     private MediaController mediaController;
     private ListenableFuture<MediaController> controllerFuture;
@@ -58,19 +68,46 @@ public class PlayerPlugin extends Plugin {
     private int autoPlaySessionId = 0;
     private final ExecutorService executorService = Executors.newSingleThreadExecutor();
 
-    @OptIn(markerClass = UnstableApi.class)
-    @Override
-    public void load() {
-        super.load();
+    public PlayerPlugin(Activity activity) {
+        super(activity);
+        this.activity = activity;
+    }
+
+    public static class PlayArgs {
+        public List<PlayerItem> items;
+        public Boolean shuffle;
+    }
+
+    public static class SeekToArgs {
+        public Long position;
+    }
+
+    public static class SetRepeatArgs {
+        public Boolean repeating;
+    }
+
+    public static class IdArgs {
+        public String id;
+    }
+
+    private void fail(Invoke invoke, Exception e) {
+        String msg = e.getMessage();
+        invoke.reject(msg != null ? msg : e.getClass().getSimpleName());
+    }
+
+  @OptIn(markerClass = UnstableApi.class)
+  @Override
+    public void load(@NonNull WebView webView) {
+        super.load(webView);
 
         youtubeService = YoutubeService.getInstance();
 
         SessionToken sessionToken = new SessionToken(
-                getContext(),
-                new ComponentName(getContext(), PlayerService.class)
+                activity,
+                new ComponentName(activity, PlayerService.class)
         );
 
-        controllerFuture = new MediaController.Builder(getContext(), sessionToken)
+        controllerFuture = new MediaController.Builder(activity, sessionToken)
                 .setListener(new MediaController.Listener() {
                     @NonNull
                     @Override
@@ -105,7 +142,7 @@ public class PlayerPlugin extends Plugin {
                         JSObject data = new JSObject();
                         data.put("id", mediaController.getCurrentMediaItem().mediaId);
                         data.put("index", mediaController.getCurrentMediaItemIndex());
-                        notifyListeners("onMediaItemChanged", data);
+                        trigger("onMediaItemChanged", data);
 
                         int nextMediaItemIndex = mediaController.getNextMediaItemIndex();
                         if (autoPlayTask != null && autoPlayTask.isDone()
@@ -123,7 +160,7 @@ public class PlayerPlugin extends Plugin {
                     public void onPlaybackStateChanged(int playbackState) {
                         switch (playbackState) {
                             case Player.STATE_BUFFERING:
-                                notifyListeners("onBuffering", null);
+                                trigger("onBuffering", new JSObject());
                                 break;
                             case Player.STATE_READY:
                                 refreshPlaybackState(mediaController.isPlaying());
@@ -145,7 +182,7 @@ public class PlayerPlugin extends Plugin {
 
                         // Audio unplayable (age restriction or something like that)
                         if (error.errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION) {
-                            notifyListeners("onAudioUnplayable", null);
+                            trigger("onAudioUnplayable", new JSObject());
                             if (mediaController.hasNextMediaItem()) {
                                 mediaController.seekToNext();
                                 mediaController.play();
@@ -201,19 +238,19 @@ public class PlayerPlugin extends Plugin {
                         data.put("code", error.errorCode);
                         data.put("name", error.getErrorCodeName());
                         data.put("message", error.getMessage());
-                        notifyListeners("onSourceError", data);
+                        trigger("onSourceError", data);
                     }
                 });
 
             } catch (ExecutionException | InterruptedException ignored) {}
-        }, ContextCompat.getMainExecutor(getContext()));
+        }, ContextCompat.getMainExecutor(activity));
     }
 
     private void refreshPlaybackState(boolean isPlaying) {
         JSObject data = new JSObject();
         data.put("position", mediaController.getCurrentPosition());
-        if (isPlaying) notifyListeners("onPlay", data);
-        else notifyListeners("onPause", data);
+        if (isPlaying) trigger("onPlay", data);
+        else trigger("onPause", data);
     }
 
     private Future<?> refreshAudioSrc(MediaItem itemToRefresh, int index) {
@@ -240,13 +277,13 @@ public class PlayerPlugin extends Plugin {
             try {
                 final AudioItem item = youtubeService.get(itemToRefresh.mediaId);
                 if (item == null) return;
-                onSrcRefresh(item.id(), item.src(), item.expiresAt());
+                onSrcRefresh(item.id, item.src, item.expiresAt);
 
-                getActivity().runOnUiThread(() -> {
+                activity.runOnUiThread(() -> {
                     if (index < mediaController.getMediaItemCount()) {
                         MediaItem oldItem = mediaController.getMediaItemAt(index);
                         if (oldItem.mediaId.equals(itemToRefresh.mediaId)) {
-                            MediaItem newItem = oldItem.buildUpon().setUri(item.src()).build();
+                            MediaItem newItem = oldItem.buildUpon().setUri(item.src).build();
                             mediaController.replaceMediaItem(index, newItem);
                         }
                     }
@@ -266,7 +303,7 @@ public class PlayerPlugin extends Plugin {
             } catch (Exception e) {
                 JSObject error = new JSObject();
                 error.put("msg", e.getMessage());
-                notifyListeners("onAutoPlayError", error);
+                trigger("onAutoPlayError", error);
                 Log.e("AutoPlay", e.toString());
             }
         });
@@ -279,14 +316,14 @@ public class PlayerPlugin extends Plugin {
         if (nextItems == null || nextItems.isEmpty()) return;
 
         for (AudioItem item : nextItems) {
-            if (isInQueue(item.id()).get()) continue;
+            if (isInQueue(item.id).get()) continue;
 
             MediaItem nextMediaItem = createMediaItem(item);
 
             if (sessionId == autoPlaySession.get()) {
-                getActivity().runOnUiThread(() -> mediaController.addMediaItem(nextMediaItem));
+                activity.runOnUiThread(() -> mediaController.addMediaItem(nextMediaItem));
                 String json = Constants.mapper.writeValueAsString(item);
-                notifyListeners("onSetNextItem", new JSObject(json));
+                trigger("onSetNextItem", new JSObject(json));
             }
         }
     }
@@ -295,7 +332,7 @@ public class PlayerPlugin extends Plugin {
     private void removeMediaItemFromCache(MediaItem item) {
         if (item == null || item.localConfiguration == null) return;
         String cacheKey = item.localConfiguration.customCacheKey;
-        SimpleCache cache = PlayerCache.getInstance(getContext());
+        SimpleCache cache = PlayerCache.getInstance(activity);
         if (cacheKey != null) cache.removeResource(cacheKey);
     }
 
@@ -304,141 +341,154 @@ public class PlayerPlugin extends Plugin {
         data.put("id", id);
         data.put("src", src);
         data.put("expires_at", expires_at);
-        notifyListeners("onSrcRefresh", data);
+        trigger("onSrcRefresh", data);
     }
 
     @OptIn(markerClass = UnstableApi.class)
-    @PluginMethod()
-    public void play(PluginCall call) throws JsonProcessingException {
-        if (autoPlayTask != null && !autoPlayTask.isDone()) {
-            autoPlayTask.cancel(true);
+    @Command
+    public void play(final Invoke invoke) {
+        try {
+            if (autoPlayTask != null && !autoPlayTask.isDone()) {
+                autoPlayTask.cancel(true);
+            }
+            youtubeService.clearCurrentPlaylistExtractor();
+
+            PlayArgs args = invoke.parseArgs(PlayArgs.class);
+            boolean shuffle = Boolean.TRUE.equals(args.shuffle);
+            
+            List<PlayerItem> playerItems = args.items;
+
+            // Enable autoplay if is not a playlist
+            if (playerItems.size() == 1) {
+                autoPlaySessionId = autoPlaySession.incrementAndGet();
+                youtubeService.setCurrentItemId(playerItems.get(0).id);
+                runAutoPlay();
+            }
+            else youtubeService.setCurrentItemId(null);
+
+            ArrayList<MediaItem> mediaItems = new ArrayList<>();
+            for (PlayerItem item : playerItems) {
+                MediaItem mediaItem = createMediaItem(item);
+                mediaItems.add(mediaItem);
+            }
+
+            activity.runOnUiThread(() -> {
+                mediaController.stop();
+                mediaController.setShuffleModeEnabled(shuffle);
+                mediaController.setMediaItems(mediaItems);
+                mediaController.prepare();
+                mediaController.play();
+                invoke.resolve();
+            });
+        } catch (Exception e) {
+            fail(invoke, e);
         }
-        youtubeService.clearCurrentPlaylistExtractor();
-
-        JSArray js_audio_items_array = call.getArray("audio_items");
-        boolean shuffle = call.getBoolean("shuffle", false);
-
-        ArrayList<AudioItem> audioItems = Constants.mapper
-                .readValue(js_audio_items_array.toString(), new TypeReference<>() {});
-        ArrayList<MediaItem> mediaItems = new ArrayList<>();
-
-        // Enable autoplay if is not a playlist
-        if (audioItems.size() == 1) {
-            autoPlaySessionId = autoPlaySession.incrementAndGet();
-            youtubeService.setCurrentItemId(audioItems.get(0).id());
-            runAutoPlay();
-        }
-        else youtubeService.setCurrentItemId(null);
-
-        for (AudioItem item : audioItems) {
-            MediaItem mediaItem = createMediaItem(item);
-            mediaItems.add(mediaItem);
-        }
-
-        getActivity().runOnUiThread(() -> {
-            mediaController.stop();
-            mediaController.setShuffleModeEnabled(shuffle);
-            mediaController.setMediaItems(mediaItems);
-            mediaController.prepare();
-            mediaController.play();
-            call.resolve();
-        });
     }
 
     @OptIn(markerClass = UnstableApi.class)
-    private MediaItem createMediaItem(AudioItem item) {
+    private MediaItem createMediaItem(PlayerItem item) {
         MediaMetadata.Builder metadataBuilder = new MediaMetadata.Builder()
-                .setArtist(item.author())
-                .setTitle(item.title());
+                .setArtist(item.author)
+                .setTitle(item.title);
 
-        if (item.thumbnail().startsWith("file")) {
+        if (item.thumbnail.startsWith("file")) {
             Uri uri = FileProvider.getUriForFile(
-                    getContext(),
-                    getContext().getPackageName() + ".fileprovider",
-                    new File(Uri.parse(item.thumbnail()).getPath())
+                    activity,
+                    activity.getPackageName() + ".fileprovider",
+                    new File(Uri.parse(item.thumbnail).getPath())
             );
-            getContext().grantUriPermission("com.android.systemui", uri,
+            activity.grantUriPermission("com.android.systemui", uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION);
             try {
-                byte[] artworkData = Files.readAllBytes(Paths.get(item.thumbnail()));
+                byte[] artworkData = Files.readAllBytes(Paths.get(item.thumbnail));
                 metadataBuilder.setArtworkData(artworkData, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
             } catch (IOException ignored) {}
             metadataBuilder.setArtworkUri(uri);
         } else {
-            metadataBuilder.setArtworkUri(Uri.parse(item.thumbnail()));
+            metadataBuilder.setArtworkUri(Uri.parse(item.thumbnail));
         }
 
         return new MediaItem.Builder()
-                .setMediaId(item.id())
-                .setCustomCacheKey(item.id())
-                .setUri(item.src())
+                .setMediaId(item.id)
+                .setCustomCacheKey(item.id)
+                .setUri(item.src)
                 .setMediaMetadata(metadataBuilder.build())
                 .build();
     }
 
-    @PluginMethod()
-    public void resume(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
+    @Command
+    public void resume(final Invoke invoke) {
+        activity.runOnUiThread(() -> {
             mediaController.play();
-            call.resolve();
+            invoke.resolve();
         });
     }
 
-    @PluginMethod()
-    public void pause(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
+    @Command
+    public void pause(final Invoke invoke) {
+        activity.runOnUiThread(() -> {
             mediaController.pause();
-            call.resolve();
+            invoke.resolve();
         });
     }
 
-    @PluginMethod()
-    public void seekTo(PluginCall call) {
-        long position = call.getDouble("position", 0D).longValue();
-        getActivity().runOnUiThread(() -> {
-            mediaController.seekTo(position);
-            call.resolve();
-        });
+    @Command
+    public void seekTo(final Invoke invoke) {
+        try {
+            SeekToArgs args = invoke.parseArgs(SeekToArgs.class);
+            long position = args.position != null ? args.position : 0L;
+            activity.runOnUiThread(() -> {
+                mediaController.seekTo(position);
+                invoke.resolve();
+            });
+        } catch (Exception e) {
+            fail(invoke, e);
+        }
     }
 
-    @PluginMethod()
-    public void setRepeat(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
-            Boolean repeating = call.getBoolean("repeating", false);
-            mediaController.setRepeatMode(repeating ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
-            call.resolve();
-        });
+    @Command
+    public void setRepeat(final Invoke invoke) {
+        try {
+            SetRepeatArgs args = invoke.parseArgs(SetRepeatArgs.class);
+            boolean repeating = Boolean.TRUE.equals(args.repeating);
+            activity.runOnUiThread(() -> {
+                mediaController.setRepeatMode(repeating ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
+                invoke.resolve();
+            });
+        } catch (Exception e) {
+            fail(invoke, e);
+        }
     }
 
-    @PluginMethod()
-    public void skipPrevious(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
+    @Command
+    public void skipPrevious(final Invoke invoke) {
+        activity.runOnUiThread(() -> {
             mediaController.seekToPrevious();
-            call.resolve();
+            invoke.resolve();
         });
     }
 
-    @PluginMethod()
-    public void skipNext(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
+    @Command
+    public void skipNext(final Invoke invoke) {
+        activity.runOnUiThread(() -> {
             mediaController.seekToNext();
-            call.resolve();
+            invoke.resolve();
         });
     }
 
-    @PluginMethod
-    public void getCurrentPosition(PluginCall call) {
-        getActivity().runOnUiThread(() -> {
+    @Command
+    public void getCurrentPosition(final Invoke invoke) {
+        activity.runOnUiThread(() -> {
             JSObject data = new JSObject();
             data.put("position", mediaController.getCurrentPosition());
-            call.resolve(data);
+            invoke.resolve(data);
         });
     }
 
     private CompletableFuture<Boolean> isInQueue(String id) {
         CompletableFuture<Boolean> isInQueue = new CompletableFuture<>();
 
-        getActivity().runOnUiThread(() -> {
+        activity.runOnUiThread(() -> {
             for (int i = 0; i < mediaController.getMediaItemCount(); i++) {
                 MediaItem item = mediaController.getMediaItemAt(i);
                 if (id.equals(item.mediaId)) {
@@ -451,41 +501,45 @@ public class PlayerPlugin extends Plugin {
         return isInQueue;
     }
 
-    @PluginMethod
-    public void isInQueue(PluginCall call) throws ExecutionException, InterruptedException {
-        String id = call.getString("id");
-        JSObject data = new JSObject();
-        boolean isIn = isInQueue(id).get();
-        data.put("is_in_queue", isIn);
-        call.resolve(data);
+    @Command
+    public void isInQueue(final Invoke invoke) {
+        try {
+            IdArgs args = invoke.parseArgs(IdArgs.class);
+            JSObject data = new JSObject();
+            boolean isIn = isInQueue(args.id).get();
+            data.put("is_in_queue", isIn);
+            invoke.resolve(data);
+        } catch (Exception e) {
+            fail(invoke, e);
+        }
     }
 
-    @PluginMethod
-    public void hasNext(PluginCall call) {
-        JSObject data = new JSObject();
-        getActivity().runOnUiThread(() -> {
+    @Command
+    public void hasNext(final Invoke invoke) {
+        activity.runOnUiThread(() -> {
+            JSObject data = new JSObject();
             data.put("has_next", mediaController.hasNextMediaItem());
-            call.resolve(data);
+            invoke.resolve(data);
         });
     }
 
     @OptIn(markerClass = UnstableApi.class)
-    @PluginMethod
-    public void clearCache(PluginCall call) {
+    @Command
+    public void clearCache(final Invoke invoke) {
         PlayerCache.clear();
-        call.resolve();
+        invoke.resolve();
     }
 
-    @PluginMethod()
-    public void stop(PluginCall call) {
+    @Command
+    public void stop(final Invoke invoke) {
         if (autoPlayTask != null && !autoPlayTask.isDone()) {
             autoPlayTask.cancel(true);
         }
 
-        getActivity().runOnUiThread(() -> {
+        activity.runOnUiThread(() -> {
             mediaController.stop();
             mediaController.clearMediaItems();
-            call.resolve();
+            invoke.resolve();
         });
     }
 }

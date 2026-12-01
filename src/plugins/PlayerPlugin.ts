@@ -1,0 +1,89 @@
+import { addPluginListener, invoke, type PluginListener } from "@tauri-apps/api/core";
+
+export interface PlayerAudio {
+  id: string;
+  title: string;
+  author: string;
+  thumbnail: string;
+  src: string;
+}
+
+export interface PlayerPlugin {
+  play(options: {
+    items: PlayerAudio[];
+    shuffle: boolean;
+  }): Promise<void>;
+  seekTo(options: { position: number }): Promise<void>;
+  resume(): Promise<void>;
+  pause(): Promise<void>;
+  stop(): Promise<void>;
+  skipNext(): Promise<void>;
+  skipPrevious(): Promise<void>;
+  setRepeat(options: { repeating: boolean }): Promise<void>;
+  getCurrentPosition(): Promise<{ position: number }>;
+  isInQueue(options: { id: string }): Promise<{ is_in_queue: boolean }>;
+  hasNext(): Promise<{ has_next: boolean }>;
+  clearCache(): Promise<void>;
+  addListener<T>(
+    event: string,
+    callback: (data: T) => void,
+  ): Promise<PluginListener>;
+}
+
+export const player_plugin: PlayerPlugin = {
+  play(options) {
+    return invoke<void>(`plugin:player|play`, { payload: options });
+  },
+
+  seekTo(options) {
+    return invoke<void>(`plugin:player|seek_to`, { payload: options });
+  },
+
+  resume() {
+    return invoke<void>(`plugin:player|resume`, { payload: {} });
+  },
+
+  pause() {
+    return invoke<void>(`plugin:player|pause`, { payload: {} });
+  },
+
+  stop() {
+    return invoke<void>(`plugin:player|stop`, { payload: {} });
+  },
+
+  skipNext() {
+    return invoke<void>(`plugin:player|skip_next`, { payload: {} });
+  },
+
+  skipPrevious() {
+    return invoke<void>(`plugin:player|skip_previous`, { payload: {} });
+  },
+
+  setRepeat(options) {
+    return invoke<void>(`plugin:player|set_repeat`, { payload: options });
+  },
+
+  getCurrentPosition() {
+    return invoke<{ position: number }>(`plugin:player|get_current_position`, {
+      payload: {},
+    });
+  },
+
+  isInQueue(options) {
+    return invoke<{ is_in_queue: boolean }>(`plugin:player|is_in_queue`, {
+      payload: options,
+    });
+  },
+
+  hasNext() {
+    return invoke<{ has_next: boolean }>(`plugin:player|has_next`, { payload: {} });
+  },
+
+  clearCache() {
+    return invoke<void>(`plugin:player|clear_cache`, { payload: {} });
+  },
+
+  addListener<T>(event: string, callback: (data: T) => void) {
+    return addPluginListener("player", event, callback);
+  },
+};

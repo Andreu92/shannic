@@ -113,7 +113,6 @@ export const audio_methods: KeyFunctionMap = {
         "User-Agent": BROWSER_USER_AGENT,
         Accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Encoding": "identity",
         Range: "bytes=0-",
       },
     });

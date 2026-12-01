@@ -14,14 +14,12 @@ import useAudioService from "@/services/AudioService";
 import { youtube_plugin, YoutubeAudioItem } from "@/plugins/YoutubePlugin";
 import { showToast } from "@/utils";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
-import { useWakeLock } from "@vueuse/core";
 
 let spotify_user_token: AccessToken | null = null;
 let spotify_client_token: AccessToken | null = null;
 
 const useSpotifyService = () => {
   const { t, locale } = useI18n();
-  const wake_lock = useWakeLock();
 
   const SPOTIFY_APP_URL = "https://open.spotify.com";
   const SPOTIFY_AUTH_URL = `https://accounts.spotify.com/${locale.value.replace("_", "-")}/login`;
@@ -130,7 +128,8 @@ const useSpotifyService = () => {
       return;
     }
 
-    wake_lock.request("screen");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).ScreenBridge?.setKeepScreenOn(true);
 
     getSavedTracks(async (track: Track) => {
       try {
@@ -153,7 +152,8 @@ const useSpotifyService = () => {
       }
     }).finally(() => {
       spotify_sync_store.finishSync();
-      wake_lock.release();
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).ScreenBridge?.setKeepScreenOn(false);
     });
   };
 

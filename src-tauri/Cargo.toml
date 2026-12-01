@@ -6,7 +6,7 @@ authors = ["Andreu92"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/Andreu92/shannic"
 edition = "2024"
-rust-version = "1.90"
+rust-version = "1.94"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -15,13 +15,13 @@ name = "app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2.7.6", features = [] }
+tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.12.7", features = ["protocol-asset"] }
+tauri = { version = "2.13.0", features = ["protocol-asset"] }
 tauri-plugin-log = "2"
 tauri-plugin-http = "2"
 tauri-plugin-fs = "2"

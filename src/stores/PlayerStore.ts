@@ -1,6 +1,6 @@
 import { defineStore } from "pinia";
 import { ref } from "vue";
-import { type PlayerAudio, player_plugin } from "@/platform/player";
+import { type PlayerAudio, player_plugin } from "@/plugins/PlayerPlugin";
 import type { RxAudio } from "@/schemas/audio";
 import useAudioService from "@/services/AudioService";
 import useFavoritesStore from "@/stores/FavoritesStore";
@@ -55,72 +55,74 @@ const usePlayerStore = defineStore("player", () => {
       state.value = states.buffering;
     });
 
-    player_plugin.addListener("onPlay", (data) => {
-      const { position } = data as { position: number };
-
-      current_position.value = position;
+    player_plugin.addListener("onPlay", (data: { position: number }) => {
+      current_position.value = data.position;
       startProgressTimer();
       state.value = states.playing;
     });
 
-    player_plugin.addListener("onPause", (data) => {
-      const { position } = data as { position: number };
-
-      current_position.value = position;
+    player_plugin.addListener("onPause", (data: { position: number }) => {
+      current_position.value = data.position;
       stopProgressTimer();
       state.value = states.paused;
     });
 
-    player_plugin.addListener("onMediaItemChanged", async (data) => {
-      const { id } = data as { id: string; index: number };
+    player_plugin.addListener(
+      "onMediaItemChanged",
+      async (data: { id: string; index: number }) => {
+        current_audio.value = await audio_service.get(data.id);
 
-      current_audio.value = await audio_service.get(id);
+        const response = await player_plugin.hasNext();
+        has_next.value = response.has_next;
+      },
+    );
 
-      const response = await player_plugin.hasNext();
-      has_next.value = response.has_next;
+    player_plugin.addListener(
+      "onToggleRepeat",
+      (data: { repeating: boolean }) => {
+        repeat.value = data.repeating;
+      },
+    );
+
+    player_plugin.addListener("onToggleFavorite", (data: { id: string }) => {
+      favorites_store.toggle(data.id);
     });
 
-    player_plugin.addListener("onToggleRepeat", (data) => {
-      const { repeating } = data as { repeating: boolean };
-      repeat.value = repeating;
-    });
+    player_plugin.addListener(
+      "onSrcRefresh",
+      async (data: { id: string; src: string; expires_at: number }) => {
+        const audio = await audio_service.get(data.id);
+        if (audio && !audio.isDownloaded())
+          audio.refreshSrc(data.src, data.expires_at);
+      },
+    );
 
-    player_plugin.addListener("onToggleFavorite", (data) => {
-      const { id } = data as { id: string };
-      favorites_store.toggle(id);
-    });
+    player_plugin.addListener(
+      "onSetNextItem",
+      async (data: YoutubeAudioItem) => {
+        audio_service.create(data);
 
-    player_plugin.addListener("onSrcRefresh", async (data) => {
-      const { id, src, expires_at } = data as {
-        id: string;
-        src: string;
-        expires_at: number;
-      };
+        const response = await player_plugin.hasNext();
+        has_next.value = response.has_next;
+      },
+    );
 
-      const audio = await audio_service.get(id);
-      if (audio && !audio.isDownloaded()) audio.refreshSrc(src, expires_at);
-    });
-
-    player_plugin.addListener("onSetNextItem", async (data) => {
-      audio_service.create(data as YoutubeAudioItem);
-
-      const response = await player_plugin.hasNext();
-      has_next.value = response.has_next;
-    });
-
-    player_plugin.addListener("onSourceError", (data) => {
-      const { code, name, message } = data as {
-        code: number;
-        name: string;
-        message: string;
-      };
-      if (code === 2001) showToast(t("network.offline"));
-      else
-        showToast(
-          t("errors.src_error") + " " + code + " - " + name + " - " + message,
-        );
-      state.value = states.paused;
-    });
+    player_plugin.addListener(
+      "onSourceError",
+      (data: { code: number; name: string; message: string }) => {
+        const { code, name, message } = data as {
+          code: number;
+          name: string;
+          message: string;
+        };
+        if (code === 2001) showToast(t("network.offline"));
+        else
+          showToast(
+            t("errors.src_error") + " " + code + " - " + name + " - " + message,
+          );
+        state.value = states.paused;
+      },
+    );
 
     player_plugin.addListener("onAudioUnplayable", async () => {
       showToast(t("errors.audio_unplayable"));
@@ -137,7 +139,7 @@ const usePlayerStore = defineStore("player", () => {
       src: a.src,
     }));
 
-    player_plugin.play({ audio_items: player_audio_items, shuffle });
+    player_plugin.play({ items: player_audio_items, shuffle });
   };
 
   const resume = () => {

@@ -33,7 +33,7 @@ if (import.meta.env.DEV) {
     storage: getRxStorageDexie(),
   });
 
-  //await removeRxDatabase("shannic", storage);
+  await removeRxDatabase("shannic", storage);
 } else {
   storage = getRxStorageDexie();
 }

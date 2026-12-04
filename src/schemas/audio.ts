@@ -6,7 +6,9 @@ import {
   type RxJsonSchema,
   toTypedRxJsonSchema,
 } from "rxdb";
-import { Directory, Filesystem, FileTransfer } from "@/platform";
+import { appLocalDataDir, join } from "@tauri-apps/api/path";
+import { mkdir, remove, BaseDirectory } from "@tauri-apps/plugin-fs";
+import { downloadFile } from "@/utils";
 
 const color_theme_schema = {
   type: "object",
@@ -29,8 +31,8 @@ export const audio_schema_literal = {
     title: { type: "string", maxLength: 255 },
     author: { type: "string", maxLength: 255 },
     duration: { type: "integer", minimum: 0 },
-    thumbnail: { type: "string", format: "uri" },
-    src: { type: "string", format: "uri", default: FAKE_SRC },
+    thumbnail: { type: "string" },
+    src: { type: "string", default: FAKE_SRC },
     expires_at: { type: "integer", minimum: 0 },
     colors: {
       type: "object",
@@ -65,8 +67,6 @@ export const audio_methods: KeyFunctionMap = {
   },
 
   isDownloaded(this: AudioDocument): boolean {
-    // Downloaded files are stored as local paths ("file://" URIs under
-    // Capacitor, absolute paths under Tauri); remote URLs are not local.
     return !this.isUnresolved() && !this.src.startsWith("http");
   },
 
@@ -78,60 +78,58 @@ export const audio_methods: KeyFunctionMap = {
 
   async downloadThumbnail(this: AudioDocument) {
     if (this.thumbnail.startsWith("http")) {
-      const file_info = await Filesystem.getUri({
-        directory: Directory.Data,
-        path: `img/${this.id}`,
+      const img_dir = "img";
+
+      await mkdir(img_dir, {
+        baseDir: BaseDirectory.AppLocalData,
+        recursive: true,
       });
 
-      const download_result = await FileTransfer.downloadFile({
-        url: this.thumbnail,
-        path: file_info.uri,
-      });
-
-      this.incrementalPatch({ thumbnail: download_result.path });
+      const path = `${img_dir}/${this.id}`;
+      await downloadFile(this.thumbnail, path);
+      const absolute_path = await join(await appLocalDataDir(), path);
+      this.incrementalPatch({ thumbnail: absolute_path });
     }
   },
 
-  deleteThumbnail(this: AudioDocument) {
-    Filesystem.deleteFile({
-      path: `img/${this.id}`,
-      directory: Directory.Data,
-    }).catch((reason) => console.error(reason));
+  async deleteThumbnail(this: AudioDocument) {
+    try {
+      await remove(this.thumbnail);
+    } catch (err) {
+      console.error(err);
+    }
   },
 
-  async downloadFile(this: AudioDocument) {
-    const file_info = await Filesystem.getUri({
-      directory: Directory.Data,
-      path: this.id,
-    });
-
-    const download_result = await FileTransfer.downloadFile({
-      url: this.src,
-      path: file_info.uri,
-      progress: true,
-      headers: {
+  async downloadAudio(
+    this: AudioDocument,
+    onProgress?: (progress: number) => void,
+  ) {
+    await downloadFile(
+      this.src,
+      this.id,
+      {
         "User-Agent": BROWSER_USER_AGENT,
         Accept:
           "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         Range: "bytes=0-",
       },
-    });
+      onProgress,
+    );
 
-    if (download_result.path) this.refreshSrc(download_result.path);
+    const absolute_path = await join(await appLocalDataDir(), this.id);
+
+    this.refreshSrc(absolute_path);
   },
 
   async deleteFile(this: AudioDocument) {
     if (this.isDownloaded()) {
-      await Filesystem.deleteFile({
-        path: this.id,
-        directory: Directory.Data,
-      })
-        .catch((reason) => {
-          console.error(reason);
-        })
-        .finally(() => {
-          this.refreshSrc(FAKE_SRC + this.id, 0);
-        });
+      try {
+        await remove(this.src);
+      } catch (err) {
+        console.error(err);
+      } finally {
+        this.refreshSrc(FAKE_SRC + this.id, 0);
+      }
     }
   },
 
@@ -156,7 +154,10 @@ export type RxAudioMethods = {
   isExpired: (this: AudioDocument) => boolean;
   downloadThumbnail: (this: AudioDocument) => Promise<void>;
   deleteThumbnail: (this: AudioDocument) => void;
-  downloadFile: (this: AudioDocument) => Promise<void>;
+  downloadAudio: (
+    this: AudioDocument,
+    onProgress?: (progress: number) => void,
+  ) => Promise<void>;
   deleteFile: (this: AudioDocument) => Promise<void>;
   refreshSrc: (this: AudioDocument, src: string, expires_at?: number) => void;
 };

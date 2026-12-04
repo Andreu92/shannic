@@ -13,7 +13,9 @@ import PlFlagIcon from "@iconify-vue/circle-flags/pl";
 import NlFlagIcon from "@iconify-vue/circle-flags/nl";
 import JaFlagIcon from "@iconify-vue/circle-flags/jp";
 import SpotifyIcon from "@iconify-vue/logos/spotify-icon";
-import { Directory, Filesystem, InAppBrowser } from "@/platform";
+
+import { appLocalDataDir, join } from "@tauri-apps/api/path";
+import { readDir, remove, exists } from "@tauri-apps/plugin-fs";
 import type {
   IonSelectCustomEvent,
   IonToggleCustomEvent,
@@ -85,8 +87,8 @@ const changeLanguage = (
 };
 
 const unlinkSpotify = () => {
-  InAppBrowser.clearAllCookies();
-  InAppBrowser.clearCache();
+  /*InAppBrowser.clearAllCookies();
+  InAppBrowser.clearCache();*/
   showToast(t("spotify.unlinked"), "success", checkmark);
 };
 
@@ -96,30 +98,21 @@ const clearCache = () => {
 };
 
 const erase = async () => {
-  await InAppBrowser.clearAllCookies();
-  await InAppBrowser.clearCache();
+  /*await InAppBrowser.clearAllCookies();
+  await InAppBrowser.clearCache();*/
 
   await player_plugin.clearCache();
 
-  const { files } = await Filesystem.readdir({
-    path: "",
-    directory: Directory.Data,
-  });
+  const base = await appLocalDataDir();
+  if (!(await exists(base))) return;
 
-  for (const entry of files) {
-    if (entry.type === "directory") {
-      await Filesystem.rmdir({
-        path: entry.name,
-        directory: Directory.Data,
-        recursive: true,
-      });
-    } else {
-      await Filesystem.deleteFile({
-        path: entry.name,
-        directory: Directory.Data,
-      });
-    }
-  }
+  const entries = await readDir(base);
+  await Promise.all(
+    entries.map(async (entry) => {
+      const path = await join(base, entry.name);
+      await remove(path, { recursive: true });
+    })
+  );
 
   await db.remove();
   window.location.reload();

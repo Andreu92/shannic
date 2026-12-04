@@ -1,14 +1,10 @@
-import { FileTransfer } from "@/platform";
 import { defineStore } from "pinia";
 import { reactive } from "vue";
 import useAudioService from "@/services/AudioService";
+import { showToast } from "@/utils";
 
 export const useDownloadStore = defineStore("downloads", () => {
   const audio_service = useAudioService();
-
-  FileTransfer.addListener("progress", (progress) => {
-    status.progress = progress.bytes / progress.contentLength;
-  });
 
   const status = reactive({
     is_downloading: false,
@@ -42,12 +38,16 @@ export const useDownloadStore = defineStore("downloads", () => {
 
     status.is_downloading = true;
     status.current = audio_id;
+    status.progress = 0;
 
     const audio = await audio_service.getCreateOrUpdate(audio_id);
 
-    audio.downloadFile()
+    audio.downloadAudio((progress) => {
+      status.progress = progress;
+    })
       .catch((error) => {
-        // TODO: Show error toast
+        // To DO: translations
+        showToast("Error al descargar")
         console.error("Download failed", error);
       })
       .finally(() => {

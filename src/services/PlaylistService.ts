@@ -26,7 +26,7 @@ const usePlaylistService = () => {
     callback: (playlists_as_json: DeepReadonlyObject<RxPlaylist>[]) => void,
   ) => {
     return playlist_collection
-      .find({ sort: [{ created_at: 'asc' }] })
+      .find({ sort: [{ created_at: "asc" }] })
       .$.subscribe((playlists) => {
         callback(playlists.map((p) => p.toJSON()));
       });
@@ -66,58 +66,52 @@ const usePlaylistService = () => {
   const addAudio = async (playlist_id: string, audio_id: string) => {
     const playlist = await get(playlist_id);
 
-    const playlist_audios: PlaylistAudio[] = playlist.audios ?? [];
+    await playlist.incrementalModify((data) => {
+      const audios: PlaylistAudio[] = data.audios ?? [];
 
-    if (playlist_audios.some((o) => o.audio_id === audio_id)) return;
+      if (audios.some((a) => a.audio_id === audio_id)) return data;
 
-    const position = playlist_audios.length
-      ? Math.max(...playlist_audios.map((t) => t.position)) + 1
-      : 0;
+      const position = audios.length
+        ? Math.max(...audios.map((a) => a.position)) + 1
+        : 0;
 
-    const new_playlist_audio: PlaylistAudio = { audio_id, position };
-
-    playlist_audios.push(new_playlist_audio);
-
-    playlist.incrementalPatch({
-      audios: playlist_audios,
+      data.audios = [...audios, { audio_id, position }];
+      return data;
     });
   };
 
   const removeAudio = async (playlist_id: string, audio_id: string) => {
     const playlist = await get(playlist_id);
 
-    let playlist_audios = playlist.audios ?? [];
+    await playlist.incrementalModify((data) => {
+      const audios: PlaylistAudio[] = data.audios ?? [];
 
-    if (!playlist_audios.some((o) => o.audio_id === audio_id)) return;
+      if (!audios.some((a) => a.audio_id === audio_id)) return data;
 
-    playlist_audios = playlist_audios
-      .filter((o) => o.audio_id !== audio_id)
-      .map((o, i) => ({ ...o, position: i }));
+      data.audios = audios
+        .filter((a) => a.audio_id !== audio_id)
+        .map((a, i) => ({ ...a, position: i }));
 
-    playlist.incrementalPatch({
-      audios: playlist_audios,
+      return data;
     });
   };
 
   const getSortedAudiosAsJson = async (playlist_id: string) => {
     const playlist = await get(playlist_id);
 
-    const audio_map = await db.audios
-      .findByIds(playlist.audios?.map((a) => a.audio_id) ?? [])
+    const entries = [...(playlist.audios ?? [])].sort(
+      (a, b) => a.position - b.position,
+    );
+    
+    if (!entries.length) return [];
+
+    const audio_docs = await db.audios
+      .findByIds(entries.map((e) => e.audio_id))
       .exec();
 
-    const audios_as_json = Array.from(audio_map.values()).map((a) =>
-      a.toJSON(),
-    );
-
-    const positions_map = new Map(
-      playlist.audios?.map((f) => [f.audio_id, f.position]),
-    );
-
-    return audios_as_json.sort((a, b) => {
-      const p1 = positions_map.get(a.id) ?? 0;
-      const p2 = positions_map.get(b.id) ?? 0;
-      return p1 - p2;
+    return entries.flatMap((e) => {
+      const doc = audio_docs.get(e.audio_id);
+      return doc ? [doc.toJSON()] : [];
     });
   };
 

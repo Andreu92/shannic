@@ -2,18 +2,51 @@ import { defineStore } from "pinia";
 import { FAVORITES_PLAYLIST_ID } from "@/constants";
 import useAudioService from "@/services/AudioService";
 import usePlaylistService from "@/services/PlaylistService";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { player_plugin } from "@/plugins/PlayerPlugin";
+import type { RxAudio } from "@/schemas/audio";
 import { PlaylistAudio } from "@/types";
+import { Subscription } from "rxjs";
 
 const useFavoritesStore = defineStore("favorites", () => {
   const playlist_service = usePlaylistService();
   const audio_service = useAudioService();
 
-  const favorite_audios = ref<PlaylistAudio[]>([]);
+  const favorite_playlist_audios = ref<PlaylistAudio[]>([]);
+  const favorite_audios = ref<RxAudio[]>([]);
+
+  let audios_subscription: Subscription | null = null;
+
   const favorites = computed(
-    () => favorite_audios.value.map((a) => a.audio_id) ?? [],
+    () => favorite_playlist_audios.value.map((a) => a.audio_id) ?? [],
   );
+
+  const subscribe = (entries: PlaylistAudio[]) => {
+    audios_subscription?.unsubscribe();
+    audios_subscription = null;
+
+    if (!entries.length) {
+      favorite_audios.value = [];
+      return;
+    }
+
+    const positions = new Map(
+      entries.map((e) => [e.audio_id, e.position]),
+    );
+
+    audios_subscription = audio_service.subscribeByIds(
+      entries.map((e) => e.audio_id),
+      (docs) => {
+        favorite_audios.value = docs
+          .map((doc) => doc.toMutableJSON())
+          .sort(
+            (a, b) => (positions.get(a.id) ?? 0) - (positions.get(b.id) ?? 0),
+          );
+      },
+    );
+  };
+
+  watch(favorite_playlist_audios, subscribe);
 
   const init = async () => {
     const favorites_playlist = await playlist_service.get(
@@ -21,7 +54,7 @@ const useFavoritesStore = defineStore("favorites", () => {
     );
 
     favorites_playlist.$.subscribe(async (playlist) => {
-      favorite_audios.value = [ ...playlist.audios ?? [] ];
+      favorite_playlist_audios.value = [ ...playlist.audios ?? [] ];
     });
   };
 
@@ -60,6 +93,7 @@ const useFavoritesStore = defineStore("favorites", () => {
   };
 
   return {
+    favorite_playlist_audios,
     favorite_audios,
     init,
     add,

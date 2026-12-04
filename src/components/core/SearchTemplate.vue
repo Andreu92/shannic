@@ -10,7 +10,7 @@ import {
   type SegmentCustomEvent,
 } from "@ionic/vue";
 import { mic, musicalNotes } from "ionicons/icons";
-import { ref } from "vue";
+import { ref, useTemplateRef } from "vue";
 import { useI18n } from "vue-i18n";
 import iconDark from "@/assets/img/icon-dark.png";
 import iconLight from "@/assets/img/icon-light.png";
@@ -33,6 +33,7 @@ const audio_service = useAudioService();
 
 const player_store = usePlayerStore();
 
+const search_input = useTemplateRef("searchInput");
 const search_query = ref<string | null | undefined>(null);
 const search_music = ref<boolean>(false);
 const loading = ref<boolean>(false);
@@ -42,6 +43,9 @@ const search_results = ref<YoutubeSearchItem[]>([]);
 const has_next_page = ref<boolean>(false);
 
 const search = async (e?: SearchbarCustomEvent) => {
+  const input = await search_input.value?.$el.getInputElement();
+  input?.blur();
+
   search_results.value = [];
   has_next_page.value = false;
 
@@ -133,6 +137,7 @@ const play = async (item: YoutubeSearchItem) => {
 <template>
   <div class="flex col h-full">
     <ion-searchbar
+      ref="searchInput"
       :placeholder="`${t('pages.search')}... :)`"
       @ion-change="search"
       @ion-clear="clearSearch"

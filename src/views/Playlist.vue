@@ -42,7 +42,7 @@ import { useDownloadStore } from "@/stores/DownloadStore";
 import useFavoritesStore from "@/stores/FavoritesStore";
 import usePlayerStore from "@/stores/PlayerStore";
 import useAudioService from "@/services/AudioService";
-import { convertFileSrc } from "@/platform";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import VirtualList from "@/components/ui/VirtualList.vue";
 import { showToast } from "@/utils";
 import { DeepReadonlyObject, RxChangeEvent } from "rxdb";

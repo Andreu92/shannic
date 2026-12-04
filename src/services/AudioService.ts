@@ -80,14 +80,6 @@ const useAudioService = () => {
     return await build(yt_audio_item);
   };
 
-  const getList = async (ids: string[]): Promise<AudioDocument[]> => {
-    const audio_map: Map<string, AudioDocument> = await audio_collection
-      .findByIds(ids)
-      .exec();
-
-    return Array.from(audio_map.values());
-  };
-
   const create = async (
     item: YoutubeAudioItem | YoutubeSearchItem,
   ): Promise<AudioDocument> => {
@@ -147,37 +139,45 @@ const useAudioService = () => {
     return audio_collection.$.subscribe(callback);
   };
 
+  const subscribeByIds = (
+    ids: string[],
+    callback: (audios: AudioDocument[]) => void,
+  ): Subscription => {
+    return audio_collection
+      .findByIds(ids)
+      .$.subscribe((audio_map) =>
+        callback(Array.from(audio_map.values())),
+      );
+  };
+
   const getSortedListAsJson = async (
     playlist_audios: PlaylistAudio[],
-  ): Promise<DeepReadonlyObject<RxAudio>[]> => {
-    const audio_map = await getList(
-      playlist_audios.map((a) => a.audio_id) ?? [],
+  ): Promise<RxAudio[]> => {
+    if (!playlist_audios.length) return [];
+
+    const entries = [...playlist_audios].sort(
+      (a, b) => a.position - b.position,
     );
 
-    const audios_as_json = Array.from(audio_map.values()).map((a) =>
-      a.toJSON(),
-    );
+    const audio_map: Map<string, AudioDocument> = await audio_collection
+      .findByIds(entries.map((e) => e.audio_id))
+      .exec();
 
-    const positions_map = new Map(
-      playlist_audios.map((f) => [f.audio_id, f.position]),
-    );
-
-    return audios_as_json.sort((a, b) => {
-      const p1 = positions_map.get(a.id) ?? 0;
-      const p2 = positions_map.get(b.id) ?? 0;
-      return p1 - p2;
+    return entries.flatMap((e) => {
+      const doc = audio_map.get(e.audio_id);
+      return doc ? [doc.toMutableJSON()] : [];
     });
   };
 
   return {
     build,
     get,
-    getList,
     create,
     update,
     remove,
     getCreateOrUpdate,
     subscribe,
+    subscribeByIds,
     getSortedListAsJson,
   };
 };

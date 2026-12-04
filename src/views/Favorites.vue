@@ -14,8 +14,6 @@ import {
   IonSearchbar,
   IonSpinner,
   IonThumbnail,
-  onIonViewDidLeave,
-  onIonViewWillEnter,
   type SearchbarCustomEvent,
 } from "@ionic/vue";
 import {
@@ -27,7 +25,7 @@ import {
   shuffle as shuffle_icon,
   trashOutline,
 } from "ionicons/icons";
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { useRouter } from "vue-router";
 import iconDark from "@/assets/img/icon-dark.png";
@@ -42,12 +40,10 @@ import { useDownloadStore } from "@/stores/DownloadStore";
 import useFavoritesStore from "@/stores/FavoritesStore";
 import usePlayerStore from "@/stores/PlayerStore";
 import useAudioService from "@/services/AudioService";
-import { convertFileSrc } from "@/platform";
+import { convertFileSrc } from "@tauri-apps/api/core";
 import VirtualList from "@/components/ui/VirtualList.vue";
 import { showToast } from "@/utils";
-import { DeepReadonlyObject, RxChangeEvent } from "rxdb";
-import { Subscription } from "rxjs";
-import { PlaylistAudio } from "@/types";
+import { FAKE_SRC } from "@/constants";
 
 const router = useRouter();
 const { t } = useI18n();
@@ -61,23 +57,18 @@ const download_store = useDownloadStore();
 const audio_service = useAudioService();
 const spotify_service = useSpotifyService();
 
-let audio_subscription: Subscription | null = null;
-const favorite_audios = ref<DeepReadonlyObject<RxAudio>[]>([]);
 const to_remove = ref<RxAudio | null>(null);
 const query = ref<string>("");
-const loading = ref(false);
 const shuffle = ref(false);
 const show_only_downloaded = ref(false);
 const show_download_all_alert = ref(false);
 const show_remove_alert = ref(false);
 
 const search_results = computed(() => {
-  let results = favorite_audios.value;
+  let results = favorites_store.favorite_audios;
 
   if (show_only_downloaded.value) {
-    results = results.filter((audio: RxAudio) => {
-      return audio.src.startsWith("file");
-    });
+    results = results.filter((audio: RxAudio) => isDownloaded(audio));
   }
 
   const searchTerm = query.value.trim().toLowerCase();
@@ -101,7 +92,7 @@ const clearIfEmpty = (e: SearchbarCustomEvent) => {
 };
 
 const play = (audio: RxAudio[]) => {
-  if (!navigator.onLine && !audio[0].src.startsWith("file")) {
+  if (!navigator.onLine && !isDownloaded(audio[0])) {
     showToast(t("network.offline"), "warning");
     return;
   }
@@ -115,9 +106,9 @@ const playAll = async () => {
   if (navigator.onLine) {
     player_store.play([...search_results.value], shuffle.value);
   } else {
-    const offline_results = search_results.value.filter((audio: RxAudio) => {
-      return audio.src.startsWith("file");
-    });
+    const offline_results = search_results.value.filter((audio: RxAudio) =>
+      isDownloaded(audio),
+    );
 
     if (offline_results.length === 0)
       showToast(t("network.offline"), "warning");
@@ -126,7 +117,7 @@ const playAll = async () => {
 };
 
 const showRemoveFromFavoritesAlert = (audio_id: string) => {
-  const audio = favorite_audios.value.find(
+  const audio = favorites_store.favorite_audios.find(
     (audio: RxAudio) => audio.id === audio_id,
   );
 
@@ -150,7 +141,7 @@ const downloadAll = () => {
   if (navigator.onLine)
     download_store.downloadMultiple(
       search_results.value
-        .filter((a: RxAudio) => !a.src.startsWith("file"))
+        .filter((a: RxAudio) => !isDownloaded(a))
         .map((a: RxAudio) => a.id),
     );
 };
@@ -160,252 +151,210 @@ const download = (audio_id: string) => {
   else showToast(t("network.offline"), "warning");
 };
 
+const isDownloaded = (item: RxAudio): boolean =>
+  !item.src.startsWith("http") && !item.src.startsWith(FAKE_SRC);
+
 const deleteFile = async (audio_id: string) => {
   const audio = await audio_service.get(audio_id);
   if (!audio) return;
   audio.deleteFile();
 };
-
-onIonViewWillEnter(() => {
-  loading.value = true;
-  audio_service
-    .getSortedListAsJson(favorites_store.favorite_audios)
-    .then((audios) => {
-      favorite_audios.value = audios;
-      loading.value = false;
-    });
-
-  if (audio_subscription == null) {
-    audio_subscription = audio_service.subscribe(
-      (audio: RxChangeEvent<RxAudio>) => {
-        const index = favorite_audios.value.findIndex(
-          (a: RxAudio) => a.id == audio.documentId,
-        );
-        if (index == -1) return;
-        favorite_audios.value[index] = audio.documentData;
-      },
-    );
-  }
-});
-
-onIonViewDidLeave(() => {
-  audio_subscription?.unsubscribe();
-});
-
-watch(
-  () => favorites_store.favorite_audios,
-  async (new_audios: PlaylistAudio[]) => {
-    console.log("favorite_audios changed", new_audios);
-    favorite_audios.value = await audio_service.getSortedListAsJson(new_audios);
-  },
-);
 </script>
 
 <template>
   <ion-page>
     <AppHeader />
     <ion-content class="ion-padding">
-      <div class="flex col h-full" :class="loading ? 'center' : ''">
-        <ion-spinner
-          v-if="loading"
-          style="width: 30px; height: 30px"
-          name="dots"
-        />
+      <div
+        v-if="favorites_store.favorite_audios.length"
+        class="flex col h-full"
+      >
+        <!-- Search bar -->
+        <div class="flex center-y">
+          <ion-searchbar
+            :placeholder="`${t('pages.search')}... :)`"
+            :debounce="300"
+            @ion-change="search"
+            @ion-input="clearIfEmpty"
+            @ion-clear="query = ''"
+          />
 
-        <div v-else-if="favorite_audios.length" class="flex col grow h-full">
-          <!-- Search bar -->
-          <div class="flex center-y">
-            <ion-searchbar
-              :placeholder="`${t('pages.search')}... :)`"
-              :debounce="300"
-              @ion-change="search"
-              @ion-input="clearIfEmpty"
-              @ion-clear="query = ''"
-            />
+          <toggle-button
+            :enabled="show_only_downloaded"
+            :icon="SyncSavedLocallyRoundedIcon"
+            @click="show_only_downloaded = !show_only_downloaded"
+          />
 
-            <toggle-button
-              :enabled="show_only_downloaded"
-              :icon="SyncSavedLocallyRoundedIcon"
-              @click="show_only_downloaded = !show_only_downloaded"
-            />
+          <ion-button id="open-actions-popover" fill="clear" shape="round">
+            <ion-icon
+              slot="icon-only"
+              color="dark"
+              :icon="ellipsisVertical"
+            ></ion-icon>
+          </ion-button>
 
-            <ion-button id="open-actions-popover" fill="clear" shape="round">
-              <ion-icon
-                slot="icon-only"
-                color="dark"
-                :icon="ellipsisVertical"
-              ></ion-icon>
-            </ion-button>
-
-            <ion-popover
-              trigger="open-actions-popover"
-              dismiss-on-select
-              trigger-action="click"
-            >
-              <ion-content class="ion-padding">
-                <div
-                  class="flex center-y"
-                  style="gap: 10px"
-                  @click="spotify_service.importSavedTracks"
-                >
-                  <div
-                    class="spotify-icon-background"
-                    style="width: 20px; height: 20px"
-                  >
-                    <SpotifyIcon />
-                  </div>
-                  <div>{{ t("spotify.import") }}...</div>
-                </div>
-              </ion-content>
-            </ion-popover>
-          </div>
-
-          <!-- General playlist actions -->
-          <div v-if="search_results.length" class="flex between">
-            <ion-button fill="clear" shape="round" @click="playAll">
-              <ion-icon
-                slot="icon-only"
-                color="dark"
-                :icon="play_icon"
-              ></ion-icon>
-            </ion-button>
-            <toggle-button
-              :enabled="shuffle"
-              :icon="shuffle_icon"
-              @click="shuffle = !shuffle"
-            />
-            <ion-button
-              fill="clear"
-              shape="round"
-              @click="showDownloadAllAlert"
-            >
-              <ion-icon
-                slot="icon-only"
-                color="dark"
-                :icon="download_icon"
-              ></ion-icon>
-            </ion-button>
-          </div>
-
-          <!-- Virtual list -->
-          <VirtualList
-            v-if="search_results.length"
-            :items="search_results"
-            :estimate-size="70"
+          <ion-popover
+            trigger="open-actions-popover"
+            dismiss-on-select
+            trigger-action="click"
           >
-            <template #item="{ item }">
+            <ion-content class="ion-padding">
               <div
-                class="flex col grow"
-                style="min-width: 0; gap: 2.5px"
-                @click="play([item])"
+                class="flex center-y"
+                style="gap: 10px"
+                @click="spotify_service.importSavedTracks"
               >
-                <div class="flex center-y between">
-                  <div class="audio-thumbnail">
-                    <ion-thumbnail>
-                      <img
-                        :src="
-                          item.thumbnail.startsWith('http')
-                            ? item.thumbnail
-                            : convertFileSrc(item.thumbnail)
-                        "
-                      />
-                    </ion-thumbnail>
+                <div
+                  class="spotify-icon-background"
+                  style="width: 20px; height: 20px"
+                >
+                  <SpotifyIcon />
+                </div>
+                <div>{{ t("spotify.import") }}...</div>
+              </div>
+            </ion-content>
+          </ion-popover>
+        </div>
+
+        <!-- General playlist actions -->
+        <div v-if="search_results.length" class="flex between">
+          <ion-button fill="clear" shape="round" @click="playAll">
+            <ion-icon
+              slot="icon-only"
+              color="dark"
+              :icon="play_icon"
+            ></ion-icon>
+          </ion-button>
+          <toggle-button
+            :enabled="shuffle"
+            :icon="shuffle_icon"
+            @click="shuffle = !shuffle"
+          />
+          <ion-button fill="clear" shape="round" @click="showDownloadAllAlert">
+            <ion-icon
+              slot="icon-only"
+              color="dark"
+              :icon="download_icon"
+            ></ion-icon>
+          </ion-button>
+        </div>
+
+        <!-- Virtual list -->
+        <VirtualList
+          v-if="search_results.length"
+          :items="search_results"
+          :estimate-size="70"
+        >
+          <template #item="{ item }">
+            <div
+              class="flex col grow"
+              style="min-width: 0; gap: 2.5px"
+              @click="play([item])"
+            >
+              <div class="flex center-y between">
+                <div class="audio-thumbnail">
+                  <ion-thumbnail>
+                    <img
+                      :src="
+                        item.thumbnail.startsWith('http')
+                          ? item.thumbnail
+                          : convertFileSrc(item.thumbnail)
+                      "
+                    />
+                  </ion-thumbnail>
+                </div>
+
+                <div class="audio-info">
+                  <div class="audio-title">
+                    {{ item.title }}
                   </div>
-
-                  <div class="audio-info">
-                    <div class="audio-title">
-                      {{ item.title }}
-                    </div>
-                    <div class="audio-artist">
-                      {{ item.author }}
-                    </div>
+                  <div class="audio-artist">
+                    {{ item.author }}
                   </div>
+                </div>
 
-                  <div class="flex center-y">
-                    <Transition :key="item.id" name="fade" mode="out-in">
-                      <ion-spinner
-                        v-if="
-                          download_store.status.queue.includes(item.id) ||
-                          download_store.status.current === item.id
-                        "
-                        name="dots"
-                      ></ion-spinner>
-                      <ion-button
-                        v-else
-                        shape="round"
-                        fill="clear"
-                        @click.stop="
-                          item.src.startsWith('file')
-                            ? deleteFile(item.id)
-                            : download(item.id)
-                        "
-                      >
-                        <ion-icon
-                          slot="icon-only"
-                          color="dark"
-                          :icon="
-                            item.src.startsWith('file')
-                              ? trashOutline
-                              : download_icon
-                          "
-                        ></ion-icon>
-                      </ion-button>
-                    </Transition>
-
+                <div class="flex center-y">
+                  <Transition :key="item.id" name="fade" mode="out-in">
+                    <ion-spinner
+                      v-if="
+                        download_store.status.queue.includes(item.id) ||
+                        download_store.status.current === item.id
+                      "
+                      name="dots"
+                    ></ion-spinner>
                     <ion-button
+                      v-else
                       shape="round"
                       fill="clear"
-                      @click.stop="showRemoveFromFavoritesAlert(item.id)"
+                      @click.stop="
+                        !isDownloaded(item)
+                          ? download(item.id)
+                          : deleteFile(item.id)
+                      "
                     >
                       <ion-icon
                         slot="icon-only"
-                        :icon="heart"
-                        color="danger"
+                        color="dark"
+                        :icon="
+                          !isDownloaded(item) ? download_icon : trashOutline
+                        "
                       ></ion-icon>
                     </ion-button>
-                  </div>
-                </div>
+                  </Transition>
 
-                <div
-                  v-if="download_store.status.current === item.id"
-                  style="padding-bottom: 2.5px"
-                >
-                  <ion-progress-bar :value="download_store.status.progress" />
+                  <ion-button
+                    shape="round"
+                    fill="clear"
+                    @click.stop="showRemoveFromFavoritesAlert(item.id)"
+                  >
+                    <ion-icon
+                      slot="icon-only"
+                      :icon="heart"
+                      color="danger"
+                    ></ion-icon>
+                  </ion-button>
                 </div>
               </div>
-            </template>
-          </VirtualList>
-          <!-- No results -->
-          <div v-else class="flex col grow center h-full" style="gap: 5px">
-            <img :src="no_search_results" />
-            <div>{{ t("generic.no_results") }}</div>
-          </div>
-        </div>
 
-        <!-- No favorites -->
-        <div v-else class="flex col grow center h-full" style="gap: 10px">
-          <img
-            :src="layout.state.isDarkTheme ? iconLight : iconDark"
-            style="width: 100px"
-          />
-          <div>{{ t("favorites.start") }}</div>
-          <div class="flex center-y">
-            <ion-chip @click="() => router.replace('/search')">
-              <ion-icon :icon="search_icon" style="font-size: 20px"></ion-icon>
-              <ion-label>{{ t("pages.search") }}</ion-label>
-            </ion-chip>
-            <ion-chip @click="spotify_service.importSavedTracks">
               <div
-                class="spotify-icon-background"
-                style="width: 20px; height: 20px"
+                v-if="download_store.status.current === item.id"
+                style="padding-bottom: 2.5px"
               >
-                <SpotifyIcon />
+                <ion-progress-bar :value="download_store.status.progress" />
               </div>
-              <ion-label style="margin-left: 5px">{{
-                t("spotify.import")
-              }}</ion-label>
-            </ion-chip>
-          </div>
+            </div>
+          </template>
+        </VirtualList>
+        <!-- No results -->
+        <div v-else class="flex col grow center h-full" style="gap: 5px">
+          <img :src="no_search_results" />
+          <div>{{ t("generic.no_results") }}</div>
+        </div>
+      </div>
+
+      <!-- No favorites -->
+      <div v-else class="flex col center h-full" style="gap: 10px">
+        <img
+          :src="layout.state.isDarkTheme ? iconLight : iconDark"
+          style="width: 100px"
+        />
+        <div>{{ t("favorites.start") }}</div>
+        <div class="flex center-y">
+          <ion-chip @click="() => router.replace('/search')">
+            <ion-icon :icon="search_icon" style="font-size: 20px"></ion-icon>
+            <ion-label>{{ t("pages.search") }}</ion-label>
+          </ion-chip>
+          <ion-chip @click="spotify_service.importSavedTracks">
+            <div
+              class="spotify-icon-background"
+              style="width: 20px; height: 20px"
+            >
+              <SpotifyIcon />
+            </div>
+            <ion-label style="margin-left: 5px">{{
+              t("spotify.import")
+            }}</ion-label>
+          </ion-chip>
         </div>
       </div>
 

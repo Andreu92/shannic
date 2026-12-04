@@ -27,7 +27,7 @@ import useFavoritesStore from "@/stores/FavoritesStore";
 import usePlayerStore, { states } from "@/stores/PlayerStore";
 import type { ColorTheme } from "@/types";
 import { formatDuration, isLocalPath, onImgError } from "@/utils";
-import { convertFileSrc } from "@/platform";
+import { convertFileSrc } from "@tauri-apps/api/core";
 
 const layout = useLayout();
 const player_store = usePlayerStore();

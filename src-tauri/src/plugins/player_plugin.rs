@@ -23,8 +23,8 @@ impl PlayerPlugin {
 }
 
 pub fn init() -> TauriPlugin<Wry, Value> {
-    let builder = PluginBuilder::<Wry, Value>::new("player")
-        .invoke_handler(tauri::generate_handler![
+    let builder =
+        PluginBuilder::<Wry, Value>::new("player").invoke_handler(tauri::generate_handler![
             play,
             seek_to,
             resume,

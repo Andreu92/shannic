@@ -61,7 +61,7 @@ public class YoutubePlugin extends Plugin {
                         ? youtubeService.searchMusic(args.query)
                         : youtubeService.search(args.query);
 
-                if (response.items().isEmpty()) {
+                if (response.items.isEmpty()) {
                     invoke.reject(NO_RESULTS);
                     return;
                 }

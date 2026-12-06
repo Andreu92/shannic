@@ -1,3 +1,8 @@
+export interface SpotifyTokenEvent {
+  type: string;
+  response: string;
+}
+
 export interface SpotifyAccessToken {
   clientId: string;
   accessToken: string;

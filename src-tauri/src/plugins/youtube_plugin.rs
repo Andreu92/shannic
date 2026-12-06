@@ -23,9 +23,13 @@ impl YoutubePlugin {
 }
 
 pub fn init() -> TauriPlugin<Wry, Value> {
-    let builder = PluginBuilder::<Wry, Value>::new("youtube").invoke_handler(
-        tauri::generate_handler![search, fetch_next_page, get, get_by_query],
-    );
+    let builder =
+        PluginBuilder::<Wry, Value>::new("youtube").invoke_handler(tauri::generate_handler![
+            search,
+            fetch_next_page,
+            get,
+            get_by_query
+        ]);
 
     #[cfg(target_os = "android")]
     let builder = builder.setup(|app, api| {

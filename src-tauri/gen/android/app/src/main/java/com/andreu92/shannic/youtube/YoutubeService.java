@@ -209,18 +209,18 @@ public class YoutubeService {
     public AudioItem getByQuery(final String artist, final String title)
             throws ExtractionException, IOException {
         SearchResponse response = searchMusic(artist + " " + title);
-        List<SearchItem> items = response.items();
+        List<SearchItem> items = response.items;
 
         if (!items.isEmpty()) {
             SearchItem item = items.get(0);
 
             return new AudioItem(
-                    item.id(),
-                    item.title(),
-                    item.author().replace(" - Topic", ""),
-                    item.duration(),
-                    item.thumbnail(),
-                    FAKE_SRC + item.id(),
+                    item.id,
+                    item.title,
+                    item.author.replace(" - Topic", ""),
+                    item.duration,
+                    item.thumbnail,
+                    FAKE_SRC + item.id,
                     0
             );
         }

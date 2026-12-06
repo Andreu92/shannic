@@ -3,7 +3,6 @@ import { IonAlert } from "@ionic/vue";
 import { onMounted, reactive } from "vue";
 import pack from "../../../package.json";
 import { useI18n } from "vue-i18n";
-import { InAppBrowser } from "@/platform";
 import { GITHUB_API_URL, GITHUB_BASE_URL } from "@/constants";
 import { showToast } from "@/utils";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
@@ -53,9 +52,10 @@ const checkForUpdate = async () => {
 };
 
 const onClickConfirmUpdate = () => {
-  InAppBrowser.open({
+  // TO DO
+  /*InAppBrowser.open({
     url: update.url,
-  });
+  });*/
   update.available = false;
 };
 

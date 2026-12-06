@@ -1,4 +1,3 @@
-import { InAppBrowser, type UrlEvent } from "@/platform";
 import { useI18n } from "vue-i18n";
 import { BROWSER_USER_AGENT } from "@/constants";
 import useSpotifySyncStore from "@/stores/SpotifySyncStore";
@@ -8,10 +7,12 @@ import type {
   SpotifyClientToken,
   Track,
   UserLibraryTrackPage,
+  SpotifyTokenEvent
 } from "@/spotify-types";
 import useFavoritesStore from "@/stores/FavoritesStore";
 import useAudioService from "@/services/AudioService";
 import { youtube_plugin, YoutubeAudioItem } from "@/plugins/YoutubePlugin";
+import { spotify_plugin } from "@/plugins/SpotifyPlugin";
 import { showToast } from "@/utils";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 
@@ -50,7 +51,7 @@ const useSpotifyService = () => {
   };
 
   const isLinked = async (): Promise<boolean> => {
-    const cookies = await InAppBrowser.getCookies({
+    const cookies = await spotify_plugin.getCookies({
       url: SPOTIFY_APP_URL,
     });
 
@@ -79,7 +80,8 @@ const useSpotifyService = () => {
             persistedQuery: {
               version: 1,
               sha256Hash:
-                "c2c53c28f71da143c0753c22dc84d98b315cb4275472ea5a597c29338ae20b23",
+                //"c2c53c28f71da143c0753c22dc84d98b315cb4275472ea5a597c29338ae20b23",
+                "c5a5d136c801b6d6036a0a88cb9b655e174be50dceed80a18648b4749d3ab88d"
             },
           },
         }),
@@ -173,61 +175,26 @@ const useSpotifyService = () => {
     );
     const guard = new Promise<never>((_, reject) => (rejectAll = reject));
 
-    InAppBrowser.addListener("closeEvent", () => {
-      showToast(t("spotify.link_process_failed"), "warning");
-      spotify_sync_store.finishSync();
-      rejectAll(new Error("Webview closed before tokens arrived"));
-    });
-
-    await InAppBrowser.addListener("messageFromWebview", (event) => {
-      const { type, response } = event.detail ?? {};
-      if (type === USER_TOKEN_TYPE) resolveUserToken(JSON.parse(response));
-      if (type === CLIENT_TOKEN_TYPE) resolveClientToken(JSON.parse(response));
-    });
-
-    const patch_code = `(function() {
-        const post = (type, response) => {
-          try { window.mobileApp.postMessage({ detail: { type, response } }); } catch (e) {}
-        };
-
-        const originalFetch = window.fetch;
-        window.fetch = async function(...args) {
-          const response = await originalFetch.apply(this, args);
-          try {
-            const url = args[0].toString();
-            if (url.includes("/api/token")) {
-              post("${USER_TOKEN_TYPE}", await response.clone().text());
-            }
-            if (url.includes("/clienttoken")) {
-              post("${CLIENT_TOKEN_TYPE}", await response.clone().text());
-            }
-          } catch (e) {}
-          return response;
-        };
-      })();`;
-
-    await InAppBrowser.addListener("urlChangeEvent", (e: UrlEvent) => {
-      if (e.url.includes("/status")) {
-        InAppBrowser.setUrl({ url: SPOTIFY_APP_URL });
-        InAppBrowser.hide();
-      }
-
-      if (e.url.startsWith(SPOTIFY_APP_URL))
-        InAppBrowser.executeScript({
-          code: patch_code,
-        });
-    });
-
-    InAppBrowser.openWebView({
-      title: t("spotify.link"),
-      toolbarColor: "#121212",
-      toolbarTextColor: "#FFFFFF",
-      url: SPOTIFY_AUTH_URL,
-      enabledSafeBottomMargin: true,
-      hidden,
-    });
+    const unlisteners = [
+      await spotify_plugin.listenSpotifyEvent<SpotifyTokenEvent>("spotify-token", (event) => {
+        if (event?.type === USER_TOKEN_TYPE)
+          resolveUserToken(JSON.parse(event.response));
+        if (event?.type === CLIENT_TOKEN_TYPE)
+          resolveClientToken(JSON.parse(event.response));
+      }),
+      await spotify_plugin.listenSpotifyEvent("spotify-login-closed", () => {
+        showToast(t("spotify.link_process_failed"), "warning");
+        spotify_sync_store.finishSync();
+        rejectAll(new Error("Webview closed before tokens arrived"));
+      }),
+    ];
 
     try {
+      await spotify_plugin.openLogin({
+        auth_url: SPOTIFY_AUTH_URL,
+        visible: !hidden,
+      });
+
       const [userToken, clientToken] = await Promise.race([
         Promise.all([userTokenP, clientTokenP]),
         guard,
@@ -245,8 +212,8 @@ const useSpotifyService = () => {
           Date.now() + clientToken.granted_token.expires_after_seconds * 1000,
       };
     } finally {
-      InAppBrowser.removeAllListeners();
-      InAppBrowser.close();
+      await Promise.all(unlisteners.map((unlisten) => unlisten()));
+      await spotify_plugin.closeLogin();
     }
   };
 

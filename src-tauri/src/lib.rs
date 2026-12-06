@@ -1,5 +1,4 @@
-mod player_plugin;
-mod youtube_plugin;
+mod plugins;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -15,10 +14,12 @@ pub fn run() {
     }
 
     builder
+        .plugin(tauri_plugin_os::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
-        .plugin(player_plugin::init())
-        .plugin(youtube_plugin::init())
+        .plugin(plugins::player_plugin::init())
+        .plugin(plugins::youtube_plugin::init())
+        .plugin(plugins::spotify_plugin::init())
         .setup(|app| {
             #[cfg(mobile)]
             app.handle().plugin(tauri_plugin_haptics::init())?;

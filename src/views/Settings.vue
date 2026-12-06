@@ -98,6 +98,7 @@ const clearCache = () => {
 };
 
 const erase = async () => {
+  // TO DO
   /*await InAppBrowser.clearAllCookies();
   await InAppBrowser.clearCache();*/
 

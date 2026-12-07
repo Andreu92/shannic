@@ -3,7 +3,10 @@ package com.andreu92.shannic.spotify;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
@@ -12,7 +15,11 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewCompat;
 import androidx.webkit.WebViewFeature;
 
@@ -36,6 +43,7 @@ public class SpotifyPlugin extends Plugin {
 
     private final Activity activity;
     private WebView loginWebView;
+    private View loginContainer;
 
     public SpotifyPlugin(Activity activity) {
         super(activity);
@@ -70,9 +78,10 @@ public class SpotifyPlugin extends Plugin {
                 try {
                     destroyLoginWebView();
                     loginWebView = createLoginWebView(args.script);
-                    loginWebView.setVisibility(visible ? View.VISIBLE : View.GONE);
+                    loginContainer = createLoginContainer(loginWebView);
+                    loginContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
                     activity.addContentView(
-                            loginWebView,
+                            loginContainer,
                             new FrameLayout.LayoutParams(
                                     ViewGroup.LayoutParams.MATCH_PARENT,
                                     ViewGroup.LayoutParams.MATCH_PARENT
@@ -104,8 +113,7 @@ public class SpotifyPlugin extends Plugin {
     @Command
     public void closeSpotifyLogin(final Invoke invoke) {
         activity.runOnUiThread(() -> {
-            destroyLoginWebView();
-            trigger("spotify-login-closed", new JSObject());
+            closeLogin();
             invoke.resolve();
         });
     }
@@ -159,6 +167,7 @@ public class SpotifyPlugin extends Plugin {
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
             if (patchScript != null && !patchScript.isEmpty()) {
+              Log.d("SPOTIFY_PLUGIN", "Injecting patch script...");
                 WebViewCompat.addDocumentStartJavaScript(
                         webView,
                         patchScript,
@@ -170,7 +179,9 @@ public class SpotifyPlugin extends Plugin {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
-                if (isStatusPage(url)) hideLogin();
+                if (isStatusPage(url)) {
+                  hideLogin();
+                }
             }
 
             @Override
@@ -189,13 +200,63 @@ public class SpotifyPlugin extends Plugin {
     }
 
     private void hideLogin() {
-        if (loginWebView != null) loginWebView.setVisibility(View.GONE);
+        if (loginContainer != null) loginContainer.setVisibility(View.GONE);
+    }
+
+    private void closeLogin() {
+        destroyLoginWebView();
+        trigger("spotify-login-closed", new JSObject());
+    }
+
+    private View createLoginContainer(WebView webView) {
+        LinearLayout container = new LinearLayout(activity);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.addView(createHeader(), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        ));
+        container.addView(webView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+        ));
+        return container;
+    }
+
+    private View createHeader() {
+        FrameLayout header = new FrameLayout(activity);
+        header.setBackgroundColor(Color.parseColor("#121212"));
+        ViewCompat.setOnApplyWindowInsetsListener(header, (v, insets) -> {
+            v.setPadding(0, insets.getInsets(WindowInsetsCompat.Type.statusBars()).top, 0, 0);
+            return insets;
+        });
+
+        TextView close = new TextView(activity);
+        close.setText("\u2715");
+        close.setTextColor(Color.WHITE);
+        close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        close.setGravity(Gravity.CENTER);
+        close.setContentDescription("Cerrar");
+        close.setOnClickListener(v -> closeLogin());
+        header.addView(close, new FrameLayout.LayoutParams(
+                dp(56),
+                dp(56),
+                Gravity.END | Gravity.CENTER_VERTICAL
+        ));
+        return header;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * activity.getResources().getDisplayMetrics().density);
     }
 
     private void destroyLoginWebView() {
         if (loginWebView == null) return;
-        ViewGroup parent = (ViewGroup) loginWebView.getParent();
-        if (parent != null) parent.removeView(loginWebView);
+        if (loginContainer != null) {
+            ViewGroup parent = (ViewGroup) loginContainer.getParent();
+            if (parent != null) parent.removeView(loginContainer);
+            loginContainer = null;
+        }
         loginWebView.destroy();
         loginWebView = null;
     }

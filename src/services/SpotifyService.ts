@@ -7,7 +7,7 @@ import type {
   SpotifyClientToken,
   Track,
   UserLibraryTrackPage,
-  SpotifyTokenEvent
+  SpotifyTokenEvent,
 } from "@/spotify-types";
 import useFavoritesStore from "@/stores/FavoritesStore";
 import useAudioService from "@/services/AudioService";
@@ -80,8 +80,7 @@ const useSpotifyService = () => {
             persistedQuery: {
               version: 1,
               sha256Hash:
-                //"c2c53c28f71da143c0753c22dc84d98b315cb4275472ea5a597c29338ae20b23",
-                "c5a5d136c801b6d6036a0a88cb9b655e174be50dceed80a18648b4749d3ab88d"
+                "c5a5d136c801b6d6036a0a88cb9b655e174be50dceed80a18648b4749d3ab88d",
             },
           },
         }),
@@ -111,18 +110,19 @@ const useSpotifyService = () => {
   };
 
   const importSavedTracks = async () => {
+    if (spotify_sync_store.is_syncing) return;
+
     if (!navigator.onLine) {
       showToast(t("network.offline"), "warning");
       return;
     }
 
-    if (spotify_sync_store.is_syncing) return;
     spotify_sync_store.is_syncing = true;
 
     const is_linked = await isLinked();
     try {
       if (!is_linked) await fetchTokens(false);
-      else if (isTokenExpired()) await fetchTokens(true);
+      else if (isTokenExpired()) await fetchTokens(false);
     } catch (error) {
       spotify_sync_store.finishSync();
       showToast(t("spotify.link_process_failed"), "warning");
@@ -176,12 +176,16 @@ const useSpotifyService = () => {
     const guard = new Promise<never>((_, reject) => (rejectAll = reject));
 
     const unlisteners = [
-      await spotify_plugin.listenSpotifyEvent<SpotifyTokenEvent>("spotify-token", (event) => {
-        if (event?.type === USER_TOKEN_TYPE)
-          resolveUserToken(JSON.parse(event.response));
-        if (event?.type === CLIENT_TOKEN_TYPE)
-          resolveClientToken(JSON.parse(event.response));
-      }),
+      await spotify_plugin.listenSpotifyEvent<SpotifyTokenEvent>(
+        "spotify-token",
+        (event) => {
+          console.log(event);
+          if (event?.type === USER_TOKEN_TYPE)
+            resolveUserToken(JSON.parse(event.response));
+          if (event?.type === CLIENT_TOKEN_TYPE)
+            resolveClientToken(JSON.parse(event.response));
+        },
+      ),
       await spotify_plugin.listenSpotifyEvent("spotify-login-closed", () => {
         showToast(t("spotify.link_process_failed"), "warning");
         spotify_sync_store.finishSync();

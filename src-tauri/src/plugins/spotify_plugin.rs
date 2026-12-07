@@ -25,7 +25,6 @@ impl SpotifyPlugin {
     }
 }
 
-#[cfg(not(target_os = "android"))]
 const SPOTIFY_PATCH: &str = include_str!("spotify_patch.js");
 
 #[cfg(not(target_os = "android"))]

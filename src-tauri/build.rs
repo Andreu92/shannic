@@ -37,6 +37,8 @@ fn main() {
                         "close_spotify_login",
                         "navigate_spotify_login",
                         "get_cookies",
+                        "register_listener",
+                        "remove_listener",
                     ])
                     .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
             ),

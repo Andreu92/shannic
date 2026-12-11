@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { App, type ListenerHandle } from "@/platform";
 import { IonApp, IonRouterOutlet } from "@ionic/vue";
 import { onBeforeMount, onMounted, onUnmounted } from "vue";
 import MiniPlayer from "@/components/core/MiniPlayer.vue";
@@ -8,6 +7,7 @@ import UpdateChecker from "@/components/core/UpdateChecker.vue";
 import { useLayout } from "@/composables/useLayout";
 import useFavoritesStore from "@/stores/FavoritesStore";
 import usePlayerStore, { states } from "@/stores/PlayerStore";
+import { platform } from "@tauri-apps/plugin-os";
 
 const layout = useLayout();
 const favorites_store = useFavoritesStore();
@@ -28,9 +28,8 @@ onBeforeMount(async () => {
 });
 
 onMounted(() => {
-  // Hide splash on android
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (window as any).SplashBridge?.hide();
+  if (platform() == "android")
+    window.SplashBridge?.hide();
   
   favorites_store.init();
   player_store.initListeners();

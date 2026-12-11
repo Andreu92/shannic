@@ -1,4 +1,4 @@
-package com.andreu92.shannic.spotify;
+package com.andreu92.shannic.browser;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
@@ -35,29 +35,31 @@ import app.tauri.plugin.JSObject;
 import app.tauri.plugin.Plugin;
 
 @TauriPlugin
-public class SpotifyPlugin extends Plugin {
-    private static final String TAG = "SpotifyPlugin";
-    private static final String OPEN_SPOTIFY = "https://open.spotify.com";
-    private static final String LOGIN_ORIGIN = "https://accounts.spotify.com";
-    private static final String NOT_FOUND = "spotify-login window not found";
+public class BrowserPlugin extends Plugin {
+    private static final String TAG = "BrowserPlugin";
+    private static final String NOT_FOUND = "browser window not found";
 
     private final Activity activity;
-    private WebView loginWebView;
-    private View loginContainer;
+    private WebView webView;
+    private View container;
 
-    public SpotifyPlugin(Activity activity) {
+    public BrowserPlugin(Activity activity) {
         super(activity);
         this.activity = activity;
     }
 
     public static class OpenArgs {
-        public String auth_url;
+        public String url;
+        public String inject_script;
         public Boolean visible;
-        public String script;
     }
 
     public static class CookiesArgs {
         public String url;
+    }
+
+    public static class ClearCookiesArgs {
+        public String[] domains;
     }
 
     private void fail(Invoke invoke, Exception e) {
@@ -66,28 +68,29 @@ public class SpotifyPlugin extends Plugin {
     }
 
     @Command
-    public void openSpotifyLogin(final Invoke invoke) {
+    public void open(final Invoke invoke) {
         try {
             OpenArgs args = invoke.parseArgs(OpenArgs.class);
-            if (args.auth_url == null || args.auth_url.isBlank()) {
-                throw new IllegalArgumentException("missing auth_url");
+            if (args.url == null || args.url.isBlank()) {
+                throw new IllegalArgumentException("missing url");
             }
-            boolean visible = Boolean.TRUE.equals(args.visible);
 
             activity.runOnUiThread(() -> {
                 try {
-                    destroyLoginWebView();
-                    loginWebView = createLoginWebView(args.script);
-                    loginContainer = createLoginContainer(loginWebView);
-                    loginContainer.setVisibility(visible ? View.VISIBLE : View.GONE);
-                    activity.addContentView(
-                            loginContainer,
+                    if (webView == null) webView = createWebView(args.inject_script);
+                    if (container == null) {
+                        container = createContainer(webView);
+                        activity.addContentView(
+                            container,
                             new FrameLayout.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                ViewGroup.LayoutParams.MATCH_PARENT, 
+                                ViewGroup.LayoutParams.MATCH_PARENT
                             )
-                    );
-                    loginWebView.loadUrl(args.auth_url);
+                        );
+                    }
+                    boolean visible = args.visible == null || args.visible;
+                    container.setVisibility(visible ? View.VISIBLE : View.GONE);
+                    webView.loadUrl(args.url);
                     invoke.resolve();
                 } catch (Exception e) {
                     fail(invoke, e);
@@ -99,33 +102,53 @@ public class SpotifyPlugin extends Plugin {
     }
 
     @Command
-    public void hideSpotifyLogin(final Invoke invoke) {
+    public void load(final Invoke invoke) {
+        try {
+            OpenArgs args = invoke.parseArgs(OpenArgs.class);
+            if (args.url == null || args.url.isBlank()) {
+                throw new IllegalArgumentException("missing url");
+            }
+            activity.runOnUiThread(() -> {
+                if (webView == null) {
+                    invoke.reject(NOT_FOUND);
+                    return;
+                }
+                webView.loadUrl(args.url);
+                invoke.resolve();
+            });
+        } catch (Exception e) {
+            fail(invoke, e);
+        }
+    }
+
+    @Command
+    public void show(final Invoke invoke) {
         activity.runOnUiThread(() -> {
-            if (loginWebView == null) {
+            if (webView == null) {
+              invoke.reject(NOT_FOUND);
+              return;
+            }
+            if (container != null) container.setVisibility(View.VISIBLE);
+            invoke.resolve();
+        });
+    }
+  
+    @Command
+    public void hide(final Invoke invoke) {
+        activity.runOnUiThread(() -> {
+            if (webView == null) {
                 invoke.reject(NOT_FOUND);
                 return;
             }
-            hideLogin();
+            if (container != null) container.setVisibility(View.GONE);
             invoke.resolve();
         });
     }
 
     @Command
-    public void closeSpotifyLogin(final Invoke invoke) {
+    public void close(final Invoke invoke) {
         activity.runOnUiThread(() -> {
-            closeLogin();
-            invoke.resolve();
-        });
-    }
-
-    @Command
-    public void navigateSpotifyLogin(final Invoke invoke) {
-        activity.runOnUiThread(() -> {
-            if (loginWebView == null) {
-                invoke.reject(NOT_FOUND);
-                return;
-            }
-            loginWebView.loadUrl(OPEN_SPOTIFY);
+            closeBrowser();
             invoke.resolve();
         });
     }
@@ -140,7 +163,7 @@ public class SpotifyPlugin extends Plugin {
                 for (String pair : raw.split(";")) {
                     int eq = pair.indexOf('=');
                     if (eq > 0) cookies.put(
-                      pair.substring(0, eq).trim(), 
+                      pair.substring(0, eq).trim(),
                       pair.substring(eq + 1).trim()
                     );
                 }
@@ -151,8 +174,33 @@ public class SpotifyPlugin extends Plugin {
         }
     }
 
+    @Command
+    public void clearCookies(final Invoke invoke) {
+        try {
+            ClearCookiesArgs args = invoke.parseArgs(ClearCookiesArgs.class);
+            CookieManager cookies = CookieManager.getInstance();
+            for (String entry : args.domains) {
+                String domain = entry.replaceFirst("^\\.", "");
+                String url = "https://" + domain;
+                String raw = cookies.getCookie(url);
+                if (raw == null) continue;
+                for (String pair : raw.split(";")) {
+                    int eq = pair.indexOf('=');
+                    String name = (eq > 0 ? pair.substring(0, eq) : pair).trim();
+                    if (name.isEmpty()) continue;
+                    cookies.setCookie(url, name + "=; Domain=" + domain
+                      + "; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT");
+                }
+            }
+            cookies.flush();
+            invoke.resolve();
+        } catch (Exception e) {
+            fail(invoke, e);
+        }
+    }
+
     @SuppressLint({"SetJavaScriptEnabled", "MissingOnRenderProcessGone"})
-    private WebView createLoginWebView(String patchScript) {
+    private WebView createWebView(String injectScript) {
         WebView webView = new WebView(activity);
 
         WebSettings settings = webView.getSettings();
@@ -166,12 +214,11 @@ public class SpotifyPlugin extends Plugin {
         webView.addJavascriptInterface(new Bridge(), "mobileApp");
 
         if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            if (patchScript != null && !patchScript.isEmpty()) {
-              Log.d("SPOTIFY_PLUGIN", "Injecting patch script...");
+            if (injectScript != null && !injectScript.isEmpty()) {
                 WebViewCompat.addDocumentStartJavaScript(
                         webView,
-                        patchScript,
-                        Collections.singleton("https://*.spotify.com")
+                        injectScript,
+                        Collections.singleton("*")
                 );
             }
         }
@@ -179,36 +226,21 @@ public class SpotifyPlugin extends Plugin {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageStarted(WebView view, String url, Bitmap favicon) {
-                if (isStatusPage(url)) {
-                  hideLogin();
-                }
-            }
-
-            @Override
-            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 JSObject data = new JSObject();
                 data.put("url", url);
-                trigger("spotify-nav", data);
+                trigger("browser-url-change", data);
             }
         });
 
         return webView;
     }
 
-    private static boolean isStatusPage(String url) {
-        return url != null && url.startsWith(LOGIN_ORIGIN) && url.contains("/status");
+    private void closeBrowser() {
+        destroyWebView();
+        trigger("browser-closed", new JSObject());
     }
 
-    private void hideLogin() {
-        if (loginContainer != null) loginContainer.setVisibility(View.GONE);
-    }
-
-    private void closeLogin() {
-        destroyLoginWebView();
-        trigger("spotify-login-closed", new JSObject());
-    }
-
-    private View createLoginContainer(WebView webView) {
+    private View createContainer(WebView webView) {
         LinearLayout container = new LinearLayout(activity);
         container.setOrientation(LinearLayout.VERTICAL);
         container.addView(createHeader(), new LinearLayout.LayoutParams(
@@ -232,44 +264,44 @@ public class SpotifyPlugin extends Plugin {
         });
 
         TextView close = new TextView(activity);
-        close.setText("\u2715");
+        close.setText("✕");
         close.setTextColor(Color.WHITE);
         close.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         close.setGravity(Gravity.CENTER);
-        close.setContentDescription("Cerrar");
-        close.setOnClickListener(v -> closeLogin());
+        close.setContentDescription("Close");
+        close.setOnClickListener(v -> closeBrowser());
         header.addView(close, new FrameLayout.LayoutParams(
-                dp(56),
-                dp(56),
+                dp(),
+                dp(),
                 Gravity.END | Gravity.CENTER_VERTICAL
         ));
         return header;
     }
 
-    private int dp(int value) {
-        return Math.round(value * activity.getResources().getDisplayMetrics().density);
+    private int dp() {
+        return Math.round(56 * activity.getResources().getDisplayMetrics().density);
     }
 
-    private void destroyLoginWebView() {
-        if (loginWebView == null) return;
-        if (loginContainer != null) {
-            ViewGroup parent = (ViewGroup) loginContainer.getParent();
-            if (parent != null) parent.removeView(loginContainer);
-            loginContainer = null;
+    private void destroyWebView() {
+        if (webView == null) return;
+        if (container != null) {
+            ViewGroup parent = (ViewGroup) container.getParent();
+            if (parent != null) parent.removeView(container);
+            container = null;
         }
-        loginWebView.destroy();
-        loginWebView = null;
+        webView.destroy();
+        webView = null;
     }
-    
+
     private class Bridge {
         @JavascriptInterface
         public void postMessage(String message) {
             try {
                 JSONObject detail = new JSONObject(message).getJSONObject("detail");
                 JSObject data = new JSObject(detail.toString());
-                activity.runOnUiThread(() -> trigger("spotify-token", data));
+                activity.runOnUiThread(() -> trigger("browser-message", data));
             } catch (JSONException e) {
-                Log.w(TAG, "Invalid message from Spotify login page", e);
+                Log.w(TAG, "Invalid message from injected script", e);
             }
         }
     }

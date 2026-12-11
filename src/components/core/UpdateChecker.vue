@@ -6,6 +6,7 @@ import { useI18n } from "vue-i18n";
 import { GITHUB_API_URL, GITHUB_BASE_URL } from "@/constants";
 import { showToast } from "@/utils";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+import { browser_plugin } from "@/plugins/BrowserPlugin";
 
 const { t } = useI18n();
 
@@ -52,10 +53,7 @@ const checkForUpdate = async () => {
 };
 
 const onClickConfirmUpdate = () => {
-  // TO DO
-  /*InAppBrowser.open({
-    url: update.url,
-  });*/
+  browser_plugin.open(update.url);
   update.available = false;
 };
 

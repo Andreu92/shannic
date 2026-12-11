@@ -47,6 +47,7 @@ import type { LanguageMessages } from "@/types";
 import { player_plugin } from "@/plugins/PlayerPlugin";
 import { showToast } from "@/utils";
 import { useDatabase } from "@/database";
+import { browser_plugin } from "@/plugins/BrowserPlugin";
 
 const db = useDatabase();
 const layout = useLayout();
@@ -86,9 +87,10 @@ const changeLanguage = (
   messages.value = getLocaleMessage(locale.value);
 };
 
-const unlinkSpotify = () => {
-  /*InAppBrowser.clearAllCookies();
-  InAppBrowser.clearCache();*/
+const unlinkSpotify = async () => {
+  await browser_plugin.clearCookies({
+    domains: ["open.spotify.com", "accounts.spotify.com"],
+  });
   showToast(t("spotify.unlinked"), "success", checkmark);
 };
 
@@ -98,10 +100,9 @@ const clearCache = () => {
 };
 
 const erase = async () => {
-  // TO DO
-  /*await InAppBrowser.clearAllCookies();
-  await InAppBrowser.clearCache();*/
-
+  await browser_plugin.clearCookies({
+    domains: ["open.spotify.com", "accounts.spotify.com"],
+  });
   await player_plugin.clearCache();
 
   const base = await appLocalDataDir();
@@ -112,7 +113,7 @@ const erase = async () => {
     entries.map(async (entry) => {
       const path = await join(base, entry.name);
       await remove(path, { recursive: true });
-    })
+    }),
   );
 
   await db.remove();

@@ -6,7 +6,7 @@
     var payload = { type: type, response: response };
     try {
       if (window.__TAURI__ && window.__TAURI__.event) {
-        window.__TAURI__.event.emit("spotify-token", payload);
+        window.__TAURI__.event.emit("browser-message", payload);
       }
     } catch (e) {}
     try {

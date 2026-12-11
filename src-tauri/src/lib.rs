@@ -19,7 +19,7 @@ pub fn run() {
         .plugin(tauri_plugin_http::init())
         .plugin(plugins::player_plugin::init())
         .plugin(plugins::youtube_plugin::init())
-        .plugin(plugins::spotify_plugin::init())
+        .plugin(plugins::browser_plugin::init())
         .setup(|app| {
             #[cfg(mobile)]
             app.handle().plugin(tauri_plugin_haptics::init())?;

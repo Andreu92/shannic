@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "enables the default permissions",
-  "windows": ["main", "spotify-login"],
+  "windows": ["main", "browser"],
   "permissions": [
     "core:default",
     "core:event:allow-emit",
@@ -21,6 +21,6 @@
     "fs:allow-app-write-recursive",
     "player:default",
     "youtube:default",
-    "spotify:default"
+    "browser:default"
   ]
 }

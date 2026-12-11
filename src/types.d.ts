@@ -62,3 +62,14 @@ export interface AccessToken {
   access_token: string;
   expires_at: number;
 }
+
+declare global {
+  interface Window {
+    ScreenBridge?: {
+      setKeepScreenOn(on: boolean): void;
+    };
+    SplashBridge?: {
+      hide(): void;
+    };
+  }
+}

@@ -29,14 +29,16 @@ fn main() {
                     .default_permission(tauri_build::DefaultPermissionRule::AllowAllCommands),
             )
             .plugin(
-                "spotify",
+                "browser",
                 tauri_build::InlinedPlugin::new()
                     .commands(&[
-                        "open_spotify_login",
-                        "hide_spotify_login",
-                        "close_spotify_login",
-                        "navigate_spotify_login",
+                        "open",
+                        "load",
+                        "show",
+                        "hide",
+                        "close",
                         "get_cookies",
+                        "clear_cookies",
                         "register_listener",
                         "remove_listener",
                     ])

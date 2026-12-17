@@ -1,4 +1,9 @@
-import { addPluginListener, invoke, type PluginListener } from "@tauri-apps/api/core";
+import {
+  addPluginListener,
+  invoke,
+  type PluginListener,
+} from "@tauri-apps/api/core";
+import { YoutubeAudioItem } from "./YoutubePlugin";
 
 export interface PlayerAudio {
   id: string;
@@ -9,10 +14,7 @@ export interface PlayerAudio {
 }
 
 export interface PlayerPlugin {
-  play(options: {
-    items: PlayerAudio[];
-    shuffle: boolean;
-  }): Promise<void>;
+  play(options: { items: PlayerAudio[]; shuffle: boolean }): Promise<void>;
   seekTo(options: { position: number }): Promise<void>;
   resume(): Promise<void>;
   pause(): Promise<void>;
@@ -23,6 +25,11 @@ export interface PlayerPlugin {
   getCurrentPosition(): Promise<{ position: number }>;
   isInQueue(options: { id: string }): Promise<{ is_in_queue: boolean }>;
   hasNext(): Promise<{ has_next: boolean }>;
+  getNativeStatus(): Promise<{
+    item: YoutubeAudioItem;
+    playing: boolean;
+    repeating: boolean;
+  }>;
   clearCache(): Promise<void>;
   addListener<T>(
     event: string,
@@ -76,7 +83,16 @@ export const player_plugin: PlayerPlugin = {
   },
 
   hasNext() {
-    return invoke<{ has_next: boolean }>(`plugin:player|has_next`, { payload: {} });
+    return invoke<{ has_next: boolean }>(`plugin:player|has_next`, {
+      payload: {},
+    });
+  },
+
+  getNativeStatus() {
+    return invoke<{ item: YoutubeAudioItem; playing: boolean; repeating: boolean }>(
+      `plugin:player|get_native_status`,
+      { payload: {} },
+    );
   },
 
   clearCache() {

@@ -15,7 +15,7 @@ import type {
 import { Vibrant } from "node-vibrant/browser";
 import { DEFAULT_COLOR_THEME, FAKE_SRC } from "@/constants";
 import { fetchImage, isLocalPath } from "@/utils";
-import { DeepReadonlyObject, RxChangeEvent } from "rxdb";
+import { RxChangeEvent } from "rxdb";
 import { Subscription } from "rxjs";
 
 const useAudioService = () => {
@@ -99,7 +99,7 @@ const useAudioService = () => {
     if (!audio) throw new Error("Audio not found");
 
     return await audio.incrementalModify((audioDoc: RxAudio) => {
-      audioDoc.src = updated_audio.src;
+      if (!audio.isDownloaded()) audioDoc.src = updated_audio.src;
       audioDoc.title = updated_audio.title;
       audioDoc.author = updated_audio.author;
       audioDoc.duration = updated_audio.duration;
@@ -145,9 +145,7 @@ const useAudioService = () => {
   ): Subscription => {
     return audio_collection
       .findByIds(ids)
-      .$.subscribe((audio_map) =>
-        callback(Array.from(audio_map.values())),
-      );
+      .$.subscribe((audio_map) => callback(Array.from(audio_map.values())));
   };
 
   const getSortedListAsJson = async (

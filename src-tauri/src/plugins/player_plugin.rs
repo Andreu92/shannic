@@ -37,6 +37,7 @@ pub fn init() -> TauriPlugin<Wry, Value> {
             is_in_queue,
             has_next,
             clear_cache,
+            get_native_status,
         ]);
 
     #[cfg(target_os = "android")]
@@ -121,4 +122,9 @@ pub async fn has_next(app: AppHandle, payload: Value) -> Result<Value, String> {
 #[tauri::command]
 pub async fn clear_cache(app: AppHandle, payload: Value) -> Result<Value, String> {
     run(app, "clearCache", payload).await
+}
+
+#[tauri::command]
+pub async fn get_native_status(app: AppHandle, payload: Value) -> Result<Value, String> {
+    run(app, "getNativeStatus", payload).await
 }

@@ -17,6 +17,7 @@ fn main() {
                         "is_in_queue",
                         "has_next",
                         "clear_cache",
+                        "get_native_status",
                         "register_listener",
                         "remove_listener",
                     ])

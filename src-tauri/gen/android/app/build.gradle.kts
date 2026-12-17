@@ -105,7 +105,7 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
-    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.0")
+    implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
     implementation("com.fasterxml.jackson.core:jackson-annotations:2.23")
     val media3Version = "1.12.0-rc01"
     implementation("androidx.media3:media3-exoplayer:$media3Version")

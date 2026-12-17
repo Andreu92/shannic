@@ -71,5 +71,8 @@ declare global {
     SplashBridge?: {
       hide(): void;
     };
+    AppStateBridge?: {
+      isActive(): boolean;
+    };
   }
 }

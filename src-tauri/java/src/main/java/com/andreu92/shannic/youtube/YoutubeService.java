@@ -4,8 +4,6 @@ import static com.andreu92.shannic.Constants.FAKE_SRC;
 import static org.schabi.newpipe.extractor.ServiceList.YouTube;
 import static java.util.Collections.singletonList;
 
-import android.util.Log;
-
 import com.andreu92.shannic.models.AudioItem;
 import com.andreu92.shannic.models.SearchItem;
 import com.andreu92.shannic.models.SearchResponse;
@@ -30,8 +28,12 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class YoutubeService {
+    private static final Logger LOGGER = Logger.getLogger(YoutubeService.class.getName());
+
     private static YoutubeService youtubeService;
     private StreamingService youtube;
     private SearchExtractor searchExtractor;
@@ -151,7 +153,7 @@ public class YoutubeService {
                 );
             }
         } catch (ExtractionException | IOException e) {
-            Log.e("YoutubeService", e.toString());
+            LOGGER.log(Level.SEVERE, "Could not extract stream " + id, e);
             return null;
         }
         return null;
@@ -175,7 +177,7 @@ public class YoutubeService {
             if (nextItemsIdsList.isEmpty()) return null;
             return nextItemsIdsList.subList(1, nextItemsIdsList.size());
         } catch (Exception e) {
-            Log.e("Shannic autoplay", e.toString());
+            LOGGER.log(Level.SEVERE, "Could not extract autoplay items", e);
             return null;
         }
     }

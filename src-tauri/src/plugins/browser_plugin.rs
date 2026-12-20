@@ -3,14 +3,11 @@ use tauri::plugin::{Builder as PluginBuilder, TauriPlugin};
 use tauri::{AppHandle, Wry};
 
 #[cfg(not(target_os = "android"))]
+use serde_json::json;
+#[cfg(not(target_os = "android"))]
 use tauri::webview::PageLoadEvent;
 #[cfg(not(target_os = "android"))]
 use tauri::{Emitter, Manager, Url, WebviewUrl, WebviewWindowBuilder};
-
-#[cfg(target_os = "android")]
-const PLUGIN_IDENTIFIER: &str = "com.andreu92.shannic.browser";
-#[cfg(target_os = "android")]
-const PLUGIN_CLASS: &str = "BrowserPlugin";
 
 #[cfg(target_os = "android")]
 pub struct BrowserPlugin {
@@ -43,7 +40,7 @@ pub fn init() -> TauriPlugin<Wry, Value> {
     #[cfg(target_os = "android")]
     let builder = builder.setup(|app, api| {
         use tauri::Manager;
-        let handle = api.register_android_plugin(PLUGIN_IDENTIFIER, PLUGIN_CLASS)?;
+        let handle = api.register_android_plugin("com.andreu92.shannic.browser", "BrowserPlugin")?;
         app.manage(BrowserPlugin { handle });
         Ok(())
     });
@@ -73,8 +70,6 @@ fn payload_string(payload: &Value, key: &str) -> String {
         .to_string()
 }
 
-/// Opens the browser at `url` (payload: `{ url, inject_script, visible }`).
-/// `inject_script` runs on every page load; `visible` defaults to true.
 #[tauri::command]
 pub async fn open(app: AppHandle, payload: Value) -> Result<Value, String> {
     #[cfg(target_os = "android")]
@@ -112,7 +107,6 @@ pub async fn open(app: AppHandle, payload: Value) -> Result<Value, String> {
     }
 }
 
-/// Navigates the already open browser to `url` (payload: `{ url }`).
 #[tauri::command]
 pub async fn load(app: AppHandle, payload: Value) -> Result<Value, String> {
     #[cfg(target_os = "android")]
@@ -132,7 +126,6 @@ pub async fn load(app: AppHandle, payload: Value) -> Result<Value, String> {
     }
 }
 
-/// Shows the browser window again after it was hidden.
 #[tauri::command]
 pub async fn show(app: AppHandle, payload: Value) -> Result<Value, String> {
     #[cfg(target_os = "android")]
@@ -184,8 +177,6 @@ pub async fn close(app: AppHandle, payload: Value) -> Result<Value, String> {
     }
 }
 
-/// Deletes the browser webview's cookies for each of `domains`
-/// (payload: `{ domains }`), including their subdomains.
 #[tauri::command]
 pub async fn clear_cookies(app: AppHandle, payload: Value) -> Result<Value, String> {
     #[cfg(target_os = "android")]

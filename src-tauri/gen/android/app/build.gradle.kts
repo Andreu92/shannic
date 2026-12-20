@@ -78,6 +78,12 @@ configure<ApplicationExtension> {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+    sourceSets {
+        // Shared Java core, also built for desktop from src-tauri/java
+        getByName("main") {
+            java.directories.add("../../../java/src/main/java")
+        }
+    }
     buildFeatures {
         buildConfig = true
     }
@@ -104,7 +110,7 @@ dependencies {
   
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
     implementation("androidx.core:core-splashscreen:1.2.0")
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.2")
     implementation("com.fasterxml.jackson.core:jackson-databind:2.23.1")
     implementation("com.fasterxml.jackson.core:jackson-annotations:2.23")
     val media3Version = "1.12.0-rc01"

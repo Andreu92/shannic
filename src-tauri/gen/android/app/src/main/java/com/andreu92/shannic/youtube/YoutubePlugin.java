@@ -2,11 +2,6 @@ package com.andreu92.shannic.youtube;
 
 import android.app.Activity;
 
-import com.andreu92.shannic.Constants;
-import com.andreu92.shannic.models.SearchResponse;
-
-import org.schabi.newpipe.extractor.search.SearchExtractor;
-
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -18,9 +13,7 @@ import app.tauri.plugin.Plugin;
 
 @TauriPlugin
 public class YoutubePlugin extends Plugin {
-    private static final String NO_RESULTS = "NO_RESULTS";
-
-    private final YoutubeService youtubeService = YoutubeService.getInstance();
+    private final YoutubeApi youtubeApi = new YoutubeApi();
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     public YoutubePlugin(Activity activity) {
@@ -41,71 +34,50 @@ public class YoutubePlugin extends Plugin {
         public String title;
     }
 
-    private void respond(Invoke invoke, Object model) throws Exception {
-        invoke.resolve(new JSObject(Constants.mapper.writeValueAsString(model)));
+    private void run(Invoke invoke, ThrowingSupplier action) {
+        executor.execute(() -> {
+            try {
+                respond(invoke, action.get());
+            } catch (Exception e) {
+                invoke.reject(YoutubeApi.errorMessage(e));
+            }
+        });
     }
 
-    private void fail(Invoke invoke, Exception e) {
-        String msg = e.getMessage();
-        invoke.reject(msg != null ? msg : e.getClass().getSimpleName());
+    private void respond(Invoke invoke, String json) throws Exception {
+        invoke.resolve(new JSObject(json));
     }
 
     @Command
     public void search(final Invoke invoke) {
-        executor.execute(() -> {
-            try {
-                SearchArgs args = invoke.parseArgs(SearchArgs.class);
-                boolean onlyMusic = Boolean.TRUE.equals(args.only_music);
-
-                SearchResponse response = onlyMusic
-                        ? youtubeService.searchMusic(args.query)
-                        : youtubeService.search(args.query);
-
-                if (response.items.isEmpty()) {
-                    invoke.reject(NO_RESULTS);
-                    return;
-                }
-                respond(invoke, response);
-            } catch (SearchExtractor.NothingFoundException e) {
-                invoke.reject(NO_RESULTS);
-            } catch (Exception e) {
-                fail(invoke, e);
-            }
+        run(invoke, () -> {
+            SearchArgs args = invoke.parseArgs(SearchArgs.class);
+            return youtubeApi.search(args.query, Boolean.TRUE.equals(args.only_music));
         });
     }
 
     @Command
     public void fetchNextPage(final Invoke invoke) {
-        executor.execute(() -> {
-            try {
-                respond(invoke, youtubeService.fetchNextPage());
-            } catch (Exception e) {
-                fail(invoke, e);
-            }
-        });
+        run(invoke, youtubeApi::fetchNextPage);
     }
 
     @Command
     public void get(final Invoke invoke) {
-        executor.execute(() -> {
-            try {
-                GetArgs args = invoke.parseArgs(GetArgs.class);
-                respond(invoke, youtubeService.get(args.id));
-            } catch (Exception e) {
-                fail(invoke, e);
-            }
+        run(invoke, () -> {
+            GetArgs args = invoke.parseArgs(GetArgs.class);
+            return youtubeApi.get(args.id);
         });
     }
 
     @Command
     public void getByQuery(final Invoke invoke) {
-        executor.execute(() -> {
-            try {
-                GetByQueryArgs args = invoke.parseArgs(GetByQueryArgs.class);
-                respond(invoke, youtubeService.getByQuery(args.artist, args.title));
-            } catch (Exception e) {
-                fail(invoke, e);
-            }
+        run(invoke, () -> {
+            GetByQueryArgs args = invoke.parseArgs(GetByQueryArgs.class);
+            return youtubeApi.getByQuery(args.artist, args.title);
         });
+    }
+
+    private interface ThrowingSupplier {
+        String get() throws Exception;
     }
 }

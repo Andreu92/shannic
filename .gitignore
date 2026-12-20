@@ -40,3 +40,4 @@ shannic-key.jks
 .kilo/
 bun.lock
 tasks
+src-tauri/java/target/

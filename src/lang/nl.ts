@@ -1,19 +1,4 @@
 const nl = {
-  lang: {
-    es: "Spaans",
-    ca: "Catalaans",
-    en: "Engels",
-    zh_CN: "Chinees",
-    ar: "Arabisch",
-    it: "Italiaans",
-    fr: "Frans",
-    de: "Duits",
-    pt_PT: "Portugees",
-    ru: "Russisch",
-    pl: "Pools",
-    nl: "Nederlands",
-    ja: "Japans",
-  },
   network: {
     offline: "Geen internetverbinding.",
   },

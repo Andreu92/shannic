@@ -39,38 +39,43 @@ import {
   trashOutline,
   checkmark,
 } from "ionicons/icons";
-import { type Component, type Ref, ref } from "vue";
+import { type Component, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import AppHeader from "@/components/layout/AppHeader.vue";
 import { useLayout } from "@/composables/useLayout";
-import type { LanguageMessages } from "@/types";
 import { player_plugin } from "@/plugins/PlayerPlugin";
 import { showToast } from "@/utils";
 import { useDatabase } from "@/database";
 import { browser_plugin } from "@/plugins/BrowserPlugin";
 
+const COOKIE_DOMAINS = [
+  "spotify.com",
+  "open.spotify.com",
+  "accounts.spotify.com",
+];
+
+const LANGUAGES: Record<string, { text: string; flag: Component }> = {
+  es_ES: { text: "Español", flag: EsFlagIcon },
+  ca: { text: "Català", flag: CaFlagIcon },
+  en: { text: "English", flag: GbFlagIcon },
+  zh_CN: { text: "简体中文", flag: ZhFlagIcon },
+  ar: { text: "العربية", flag: ArFlagIcon },
+  it: { text: "Italiano", flag: ItFlagIcon },
+  fr: { text: "Français", flag: FrFlagIcon },
+  de: { text: "Deutsch", flag: DeFlagIcon },
+  pt_PT: { text: "Português", flag: PtFlagIcon },
+  ru: { text: "Русский", flag: RuFlagIcon },
+  pl: { text: "Polski", flag: PlFlagIcon },
+  nl: { text: "Nederlands", flag: NlFlagIcon },
+  ja: { text: "日本語", flag: JaFlagIcon },
+};
+
 const db = useDatabase();
 const layout = useLayout();
 
-const { t, getLocaleMessage, locale } = useI18n();
+const { t, locale } = useI18n();
 
 const show_erase_alert = ref(false);
-const messages: Ref<LanguageMessages> = ref(getLocaleMessage(locale.value));
-const icons: Record<string, Component> = {
-  es: EsFlagIcon,
-  ca: CaFlagIcon,
-  en: GbFlagIcon,
-  zh_CN: ZhFlagIcon,
-  ar: ArFlagIcon,
-  it: ItFlagIcon,
-  fr: FrFlagIcon,
-  de: DeFlagIcon,
-  pt_PT: PtFlagIcon,
-  ru: RuFlagIcon,
-  pl: PlFlagIcon,
-  nl: NlFlagIcon,
-  ja: JaFlagIcon,
-};
 
 const toggleDarkPalette = (
   event: IonToggleCustomEvent<ToggleChangeEventDetail<boolean>>,
@@ -84,12 +89,11 @@ const changeLanguage = (
 ) => {
   localStorage.setItem("lang", event.detail.value);
   locale.value = event.detail.value;
-  messages.value = getLocaleMessage(locale.value);
 };
 
 const unlinkSpotify = async () => {
   await browser_plugin.clearCookies({
-    domains: ["open.spotify.com", "accounts.spotify.com"],
+    domains: COOKIE_DOMAINS,
   });
   showToast(t("spotify.unlinked"), "success", checkmark);
 };
@@ -101,7 +105,7 @@ const clearCache = () => {
 
 const erase = async () => {
   await browser_plugin.clearCookies({
-    domains: ["open.spotify.com", "accounts.spotify.com"],
+    domains: COOKIE_DOMAINS,
   });
   await player_plugin.clearCache();
 
@@ -129,7 +133,7 @@ const erase = async () => {
         <div>
           <div class="flex center-y" style="gap: 5px">
             <div>{{ t("settings.language") }}</div>
-            <Component :is="icons[locale]" height="24" />
+            <Component :is="LANGUAGES[locale].flag" height="24" />
           </div>
           <div>
             <ion-select
@@ -140,10 +144,10 @@ const erase = async () => {
               @ion-change="changeLanguage"
             >
               <ion-select-option
-                v-for="(item, index) in messages.lang"
-                :key="index"
-                :value="index"
-                >{{ item }}</ion-select-option
+                v-for="(lang, code) in LANGUAGES"
+                :key="code"
+                :value="code"
+                >{{ lang.text }}</ion-select-option
               >
             </ion-select>
           </div>

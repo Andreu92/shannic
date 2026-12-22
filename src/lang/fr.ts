@@ -1,19 +1,4 @@
 const fr = {
-  lang: {
-    es: "Espagnol",
-    ca: "Catalan",
-    en: "Anglais",
-    zh_CN: "Chinois",
-    ar: "Arabe",
-    it: "Italien",
-    fr: "Français",
-    de: "Allemand",
-    pt_PT: "Portugais",
-    ru: "Russe",
-    pl: "Polonais",
-    nl: "Néerlandais",
-    ja: "Japonais",
-  },
   network: {
     offline: "Pas de connexion internet.",
   },

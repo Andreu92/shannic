@@ -1,19 +1,4 @@
 const pt_PT = {
-  lang: {
-    es: "Espanhol",
-    ca: "Catalão",
-    en: "Inglês",
-    zh_CN: "Chinês",
-    ar: "Árabe",
-    it: "Italiano",
-    fr: "Francês",
-    de: "Alemão",
-    pt_PT: "Português",
-    ru: "Russo",
-    pl: "Polonês",
-    nl: "Holandês",
-    ja: "Japonês",
-  },
   network: {
     offline: "Sem conexão com a internet.",
   },

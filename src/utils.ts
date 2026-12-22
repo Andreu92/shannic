@@ -148,3 +148,12 @@ export const onImgError = async (url: string, e: Event) => {
     if (img.src !== iconLight) img.src = iconLight;
   }
 };
+
+export const urlStartsWithPattern = (url: string, pattern: string): boolean => {
+  const regex = pattern
+    .split("*")
+    .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join(".*");
+
+  return new RegExp(`^${regex}`).test(url);
+}

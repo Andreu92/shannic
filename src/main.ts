@@ -11,7 +11,7 @@ import {
   zh_CN,
   nl,
   en,
-  es,
+  es_ES,
   fr,
   de,
   it,
@@ -40,25 +40,31 @@ import "@ionic/vue/css/palettes/dark.class.css";
 /* Theme variables */
 import "./theme/styles.scss";
 
+const messages = {
+  es_ES: es_ES,
+  en: en,
+  ca: ca,
+  zh_CN: zh_CN,
+  ar: ar,
+  it: it,
+  fr: fr,
+  de: de,
+  pt_PT: pt_PT,
+  ru: ru,
+  pl: pl,
+  nl: nl,
+  ja: ja,
+};
+
 const i18n = createI18n({
   legacy: false,
-  locale: localStorage.getItem("lang") || "en",
+  locale: (() => {
+    const locale = localStorage.getItem("lang");
+    if (locale && Object.hasOwn(messages, locale)) return locale;
+    return "en";
+  })(),
   fallbackLocale: "en",
-  messages: {
-    es: es,
-    en: en,
-    ca: ca,
-    zh_CN: zh_CN,
-    ar: ar,
-    it: it,
-    fr: fr,
-    de: de,
-    pt_PT: pt_PT,
-    ru: ru,
-    pl: pl,
-    nl: nl,
-    ja: ja,
-  },
+  messages: messages,
 });
 
 const database = createDatabase();

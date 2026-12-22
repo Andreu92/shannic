@@ -1,19 +1,4 @@
-const es = {
-  lang: {
-    es: "Español",
-    ca: "Catalán",
-    en: "Inglés",
-    zh_CN: "Chino",
-    ar: "Árabe",
-    it: "Italiano",
-    fr: "Francés",
-    de: "Alemán",
-    pt_PT: "Português",
-    ru: "Ruso",
-    pl: "Polaco",
-    nl: "Holandés",
-    ja: "Japonés",
-  },
+const es_ES = {
   network: {
     offline: "Sin conexión a Internet.",
   },
@@ -93,4 +78,4 @@ const es = {
   },
 };
 
-export default es;
+export default es_ES;

@@ -1,19 +1,4 @@
 const de = {
-  lang: {
-    es: "Spanisch",
-    ca: "Katalanisch",
-    en: "Englisch",
-    zh_CN: "Chinesisch",
-    ar: "Arabisch",
-    it: "Italienisch",
-    fr: "Französisch",
-    de: "Deutsch",
-    pt_PT: "Portugiesisch",
-    ru: "Russisch",
-    pl: "Polnisch",
-    nl: "Niederländisch",
-    ja: "Japanisch",
-  },
   network: {
     offline: "Keine Internetverbindung.",
   },

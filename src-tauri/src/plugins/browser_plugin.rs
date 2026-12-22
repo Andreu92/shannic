@@ -48,17 +48,10 @@ pub fn init() -> TauriPlugin<Wry, Value> {
     builder.build()
 }
 
+#[cfg(target_os = "android")]
 async fn run(app: AppHandle, method: &str, payload: Value) -> Result<Value, String> {
-    #[cfg(target_os = "android")]
-    {
-        use tauri::Manager;
-        app.state::<BrowserPlugin>().call(method, payload).await
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = (app, method, payload);
-        Err("Browser plugin needs a platform branch".into())
-    }
+    use tauri::Manager;
+    app.state::<BrowserPlugin>().call(method, payload).await
 }
 
 #[cfg(not(target_os = "android"))]
@@ -101,8 +94,17 @@ pub async fn open(app: AppHandle, payload: Value) -> Result<Value, String> {
             })
             .build()
             .map_err(|e| e.to_string())?;
+        
+        let handle = app.clone();
+        window.on_window_event(move |event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                let _ = handle.emit("browser-closed", ());
+            }
+        });
+
         #[cfg(debug_assertions)]
         window.open_devtools();
+        
         Ok(Value::Null)
     }
 }
@@ -172,7 +174,6 @@ pub async fn close(app: AppHandle, payload: Value) -> Result<Value, String> {
         if let Some(window) = browser_window(&app) {
             let _ = window.close();
         }
-        let _ = app.emit("browser-closed", ());
         Ok(Value::Null)
     }
 }
@@ -195,8 +196,10 @@ pub async fn clear_cookies(app: AppHandle, payload: Value) -> Result<Value, Stri
                     .collect()
             })
             .unwrap_or_default();
+
         let window = browser_window(&app)
-            .ok_or_else(|| "browser window not found".to_string())?;
+            .or_else(|| app.get_webview_window("main"))
+            .ok_or_else(|| "no webview available".to_string())?;
         let cookies = window.cookies().map_err(|e| e.to_string())?;
         for cookie in cookies {
             let matches = cookie.domain().is_some_and(|d| {
@@ -205,10 +208,16 @@ pub async fn clear_cookies(app: AppHandle, payload: Value) -> Result<Value, Stri
                     .iter()
                     .any(|domain| d == domain || d.ends_with(&format!(".{domain}")))
             });
+
             if matches {
-                window.delete_cookie(cookie).map_err(|e| e.to_string())?;
+                if let Some(domain) = cookie.domain().map(str::to_owned) {
+                    let mut dotted = cookie.clone();
+                    dotted.set_domain(format!("..{domain}"));
+                    window.delete_cookie(dotted).map_err(|e| e.to_string())?;
+                }
             }
         }
+
         Ok(Value::Null)
     }
 }

@@ -3,6 +3,9 @@
   "identifier": "default",
   "description": "enables the default permissions",
   "windows": ["main", "browser"],
+  "remote": {
+    "urls": ["https://*.spotify.com"]
+  },
   "permissions": [
     "core:default",
     "core:event:allow-emit",

@@ -17,6 +17,7 @@ import { showToast } from "@/utils";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import SPOTIFY_PATCH from "./spotify_patch.js?raw";
 import { platform } from "@tauri-apps/plugin-os";
+import { urlStartsWithPattern } from "@/utils";
 
 let spotify_user_token: AccessToken | null = null;
 let spotify_client_token: AccessToken | null = null;
@@ -26,7 +27,7 @@ const useSpotifyService = () => {
 
   const SPOTIFY_APP_URL = "https://open.spotify.com";
   const SPOTIFY_AUTH_URL = `https://accounts.spotify.com/${locale.value.replace("_", "-")}/login`;
-  const SPOTIFY_STATUS_URL = `https://accounts.spotify.com/${locale.value.replace("_", "-")}/status`;
+  const SPOTIFY_STATUS_URL_PATTERN = `https://accounts.spotify.com/*/status`;
 
   const SPOTIFY_GRAPHQL_URL =
     "https://api-partner.spotify.com/pathfinder/v2/query";
@@ -58,7 +59,6 @@ const useSpotifyService = () => {
       url: SPOTIFY_APP_URL,
     });
 
-    console.log(cookies);
     if (cookies && Object.hasOwn(cookies, "sp_dc")) return true;
     return false;
   };
@@ -134,8 +134,7 @@ const useSpotifyService = () => {
       return;
     }
 
-    if (platform() == "android")
-      window.ScreenBridge?.setKeepScreenOn(true);
+    if (platform() == "android") window.ScreenBridge?.setKeepScreenOn(true);
 
     getSavedTracks(async (track: Track) => {
       try {
@@ -159,8 +158,7 @@ const useSpotifyService = () => {
     }).finally(() => {
       spotify_sync_store.finishSync();
 
-      if (platform() == "android")
-        window.ScreenBridge?.setKeepScreenOn(false);
+      if (platform() == "android") window.ScreenBridge?.setKeepScreenOn(false);
     });
   };
 
@@ -198,9 +196,10 @@ const useSpotifyService = () => {
       await browser_plugin.listenBrowserEvent<{ url: string }>(
         "browser-url-change",
         ({ url }) => {
-          if (!url?.startsWith(SPOTIFY_STATUS_URL)) return;
-          browser_plugin.hide();
-          browser_plugin.load(SPOTIFY_APP_URL);
+          if (urlStartsWithPattern(url, SPOTIFY_STATUS_URL_PATTERN)) {
+            browser_plugin.hide();
+            browser_plugin.load(SPOTIFY_APP_URL);
+          }
         },
       ),
     ];

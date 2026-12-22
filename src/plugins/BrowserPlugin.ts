@@ -51,10 +51,11 @@ export const browser_plugin = {
       );
       return () => listener.unregister();
     }
-
+    
     const unlisten: UnlistenFn = await listen<T>(event, (e) =>
       callback(e.payload),
     );
+    
     return () => unlisten();
   },
 };

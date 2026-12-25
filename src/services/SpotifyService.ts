@@ -179,7 +179,7 @@ const useSpotifyService = () => {
     const guard = new Promise<never>((_, reject) => (rejectAll = reject));
 
     const unlisteners = [
-      await browser_plugin.listenBrowserEvent<SpotifyTokenEvent>(
+      await browser_plugin.addListener<SpotifyTokenEvent>(
         "browser-message",
         (event) => {
           if (event?.type === USER_TOKEN_TYPE)
@@ -188,12 +188,12 @@ const useSpotifyService = () => {
             resolveClientToken(JSON.parse(event.response));
         },
       ),
-      await browser_plugin.listenBrowserEvent("browser-closed", () => {
+      await browser_plugin.addListener("browser-closed", () => {
         showToast(t("spotify.link_process_failed"), "warning");
         spotify_sync_store.finishSync();
         rejectAll(new Error("Webview closed before tokens arrived"));
       }),
-      await browser_plugin.listenBrowserEvent<{ url: string }>(
+      await browser_plugin.addListener<{ url: string }>(
         "browser-url-change",
         ({ url }) => {
           if (urlStartsWithPattern(url, SPOTIFY_STATUS_URL_PATTERN)) {

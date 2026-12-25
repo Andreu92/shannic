@@ -172,11 +172,11 @@ const usePlayerStore = defineStore("player", () => {
 
   const setCurrent = (audio: AudioDocument) => {
     current_audio.value = audio;
-  }
+  };
 
   const setRepeat = (repeating: boolean) => {
     repeat.value = repeating;
-  }
+  };
 
   const toggleRepeat = () => {
     repeat.value = !repeat.value;
@@ -184,9 +184,9 @@ const usePlayerStore = defineStore("player", () => {
   };
 
   const getNativeStatus = async () => {
-    const status = await player_plugin.getNativeStatus()
+    const status = await player_plugin.getNativeStatus();
     return status;
-  }
+  };
 
   return {
     current_audio,
@@ -207,7 +207,7 @@ const usePlayerStore = defineStore("player", () => {
     setCurrent,
     setRepeat,
     toggleRepeat,
-    getNativeStatus
+    getNativeStatus,
   };
 });
 

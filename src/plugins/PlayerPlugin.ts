@@ -1,8 +1,6 @@
-import {
-  addPluginListener,
-  invoke,
-  type PluginListener,
-} from "@tauri-apps/api/core";
+import { addPluginListener, invoke } from "@tauri-apps/api/core";
+import { platform } from "@tauri-apps/plugin-os";
+import { listen } from "@tauri-apps/api/event";
 import { YoutubeAudioItem } from "./YoutubePlugin";
 
 export interface PlayerAudio {
@@ -13,7 +11,7 @@ export interface PlayerAudio {
   src: string;
 }
 
-export interface PlayerPlugin {
+interface PlayerPlugin {
   play(options: { items: PlayerAudio[]; shuffle: boolean }): Promise<void>;
   seekTo(options: { position: number }): Promise<void>;
   resume(): Promise<void>;
@@ -34,7 +32,7 @@ export interface PlayerPlugin {
   addListener<T>(
     event: string,
     callback: (data: T) => void,
-  ): Promise<PluginListener>;
+  ): Promise<() => Promise<void> | void>;
 }
 
 export const player_plugin: PlayerPlugin = {
@@ -89,17 +87,24 @@ export const player_plugin: PlayerPlugin = {
   },
 
   getNativeStatus() {
-    return invoke<{ item: YoutubeAudioItem; playing: boolean; repeating: boolean }>(
-      `plugin:player|get_native_status`,
-      { payload: {} },
-    );
+    return invoke<{
+      item: YoutubeAudioItem;
+      playing: boolean;
+      repeating: boolean;
+    }>(`plugin:player|get_native_status`, { payload: {} });
   },
 
   clearCache() {
     return invoke<void>(`plugin:player|clear_cache`, { payload: {} });
   },
 
-  addListener<T>(event: string, callback: (data: T) => void) {
-    return addPluginListener("player", event, callback);
+  addListener: async <T>(event: string, callback: (payload: T) => void) => {
+    if (platform() === "android") {
+      const listener = await addPluginListener("player", event, callback);
+      return () => listener.unregister();
+    } else {
+      const unlisten = await listen<T>(event, (e) => callback(e.payload));
+      return () => unlisten();
+    }
   },
 };

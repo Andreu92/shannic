@@ -49,10 +49,6 @@ public final class YoutubeApi {
         return toJson(youtubeService.getByQuery(artist, title));
     }
 
-    /**
-     * Message used to reject an invocation, shared so both platforms report
-     * errors the same way.
-     */
     public static String errorMessage(Throwable e) {
         if (e instanceof SearchExtractor.NothingFoundException) {
             return NO_RESULTS;

@@ -1,4 +1,4 @@
-use serde_json::{Value};
+use serde_json::Value;
 use tauri::plugin::{Builder as PluginBuilder, TauriPlugin};
 use tauri::{AppHandle, Wry};
 
@@ -33,14 +33,22 @@ fn browser_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
 }
 
 pub fn init() -> TauriPlugin<Wry, Value> {
-    let builder = PluginBuilder::<Wry, Value>::new("browser").invoke_handler(
-        tauri::generate_handler![open, load, show, hide, close, get_cookies, clear_cookies],
-    );
+    let builder =
+        PluginBuilder::<Wry, Value>::new("browser").invoke_handler(tauri::generate_handler![
+            open,
+            load,
+            show,
+            hide,
+            close,
+            get_cookies,
+            clear_cookies
+        ]);
 
     #[cfg(target_os = "android")]
     let builder = builder.setup(|app, api| {
         use tauri::Manager;
-        let handle = api.register_android_plugin("com.andreu92.shannic.browser", "BrowserPlugin")?;
+        let handle =
+            api.register_android_plugin("com.andreu92.shannic.browser", "BrowserPlugin")?;
         app.manage(BrowserPlugin { handle });
         Ok(())
     });
@@ -75,7 +83,10 @@ pub async fn open(app: AppHandle, payload: Value) -> Result<Value, String> {
             .parse()
             .map_err(|e| format!("invalid url: {e}"))?;
         let inject_script = payload_string(&payload, "inject_script");
-        let visible = payload.get("visible").and_then(|v| v.as_bool()).unwrap_or(true);
+        let visible = payload
+            .get("visible")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(true);
         if let Some(existing) = browser_window(&app) {
             let _ = existing.close();
         }
@@ -94,7 +105,7 @@ pub async fn open(app: AppHandle, payload: Value) -> Result<Value, String> {
             })
             .build()
             .map_err(|e| e.to_string())?;
-        
+
         let handle = app.clone();
         window.on_window_event(move |event| {
             if let tauri::WindowEvent::Destroyed = event {
@@ -104,7 +115,7 @@ pub async fn open(app: AppHandle, payload: Value) -> Result<Value, String> {
 
         #[cfg(debug_assertions)]
         window.open_devtools();
-        
+
         Ok(Value::Null)
     }
 }

@@ -1,3 +1,5 @@
+#[cfg(not(target_os = "android"))]
+mod desktop;
 mod plugins;
 
 #[cfg(debug_assertions)]

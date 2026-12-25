@@ -1,12 +1,22 @@
-import {
-  addPluginListener,
-  invoke,
-  type PluginListener,
-} from "@tauri-apps/api/core";
+import { addPluginListener, invoke } from "@tauri-apps/api/core";
 import { platform } from "@tauri-apps/plugin-os";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
 
-export const browser_plugin = {
+interface BrowserPlugin {
+  open(url: string, inject_script?: string, visible?: boolean): Promise<void>;
+  load(url: string): Promise<void>;
+  show(): Promise<void>;
+  hide(): Promise<void>;
+  close(): Promise<void>;
+  clearCookies(options: { domains: string[] }): Promise<void>;
+  getCookies(options: { url: string }): Promise<Record<string, string>>;
+  addListener<T>(
+    event: string,
+    callback: (payload: T) => void,
+  ): Promise<() => Promise<void> | void>;
+}
+
+export const browser_plugin: BrowserPlugin = {
   open(url: string, inject_script = "", visible = true) {
     return invoke<void>(`plugin:browser|open`, {
       payload: { url, inject_script, visible },
@@ -39,23 +49,16 @@ export const browser_plugin = {
     });
   },
 
-  listenBrowserEvent: async <T>(
+  addListener: async <T>(
     event: string,
     callback: (payload: T) => void,
-  ): Promise<() => Promise<void> | void> => {
+  ) => {
     if (platform() === "android") {
-      const listener: PluginListener = await addPluginListener<T>(
-        "browser",
-        event,
-        callback,
-      );
+      const listener = await addPluginListener<T>("browser", event, callback);
       return () => listener.unregister();
+    } else {
+      const unlisten = await listen<T>(event, (e) => callback(e.payload));
+      return () => unlisten();
     }
-    
-    const unlisten: UnlistenFn = await listen<T>(event, (e) =>
-      callback(e.payload),
-    );
-    
-    return () => unlisten();
   },
 };
